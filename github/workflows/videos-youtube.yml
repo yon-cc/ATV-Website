@@ -1,0 +1,32 @@
+name: Actualizar videos de YouTube
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # cada 6 horas
+  workflow_dispatch:          # botón "Run workflow" para hacerlo ya
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -U yt-dlp
+      - run: python .github/scripts/actualizar_videos.py
+      - name: Guardar cambios si hay Shorts nuevos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet videos.js; then echo "Sin videos nuevos"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add videos.js
+          git commit -m "Videos de YouTube actualizados"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
