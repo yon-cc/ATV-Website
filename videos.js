@@ -55,5 +55,17 @@ window.AT_VIDEOS = [
   { link: 'https://www.youtube.com/shorts/qIYkA9cO7Ls', titulo: 'Marruecos es uno de esos destinos que hay que vivir al menos una vez en la vida.' },
   { link: 'https://www.youtube.com/shorts/yp8QMDcHDyI', titulo: '¿Quieres sorprender a tu pareja desde el momento en que llegan al hotel?' },
   { link: 'https://www.youtube.com/shorts/IqklWqH4eLE', titulo: '¿Te gusta el pádel o el tenis y también quieres ir de vacaciones?' },
-  { link: 'https://www.youtube.com/shorts/6fqXG1Z19mE', titulo: '¿Cuánto crees que cuesta comer en los restaurantes de Paradisus Grand Cana?' }
+  { link: 'https://www.youtube.com/shorts/6fqXG1Z19mE', titulo: '¿Cuánto crees que cuesta comer en los restaurantes de Paradisus Grand Cana?' },
+  { link: 'https://www.youtube.com/shorts/KeYaqwaw6b4', titulo: 'Un resort donde siempre hay algo por hacer… y mucho por disfrutar.' },
+  { link: 'https://www.youtube.com/shorts/H4Z4RStMb5Q', titulo: 'Cancún cambia muchísimo cuando haces el viaje bien' },
+  { link: 'https://www.youtube.com/shorts/p0SomDrsGCQ', titulo: 'Esto es lo que debes saber ANTES de viajar a Cancún' },
+  { link: 'https://www.youtube.com/shorts/1CTk-2L299Q', titulo: '¿Los Cabos o el paraíso?' },
+  { link: 'https://www.youtube.com/shorts/EUVlqxUF-Dg', titulo: 'Uzbekistán… un destino del que casi nadie habla, pero que parece sacado de otro mundo' },
+  { link: 'https://www.youtube.com/shorts/yrsOBjSKWHs', titulo: 'Así se ve hospedarse en una habitación Junior Suite en el increíble Sun Palace' },
+  { link: 'https://www.youtube.com/shorts/7IrhAXCPoLc', titulo: 'Cancún en 7 días… bien hecho o mejor ni ir' },
+  { link: 'https://www.youtube.com/shorts/quO4e56NWW0', titulo: '¿Vas para México y quieres hacerlo BIEN desde el primer día?' },
+  { link: 'https://www.youtube.com/shorts/XTbTiTJUuak', titulo: '¿Planeando vacaciones en Punta Cana pero no sabes en qué hotel quedarte?' },
+  { link: 'https://www.youtube.com/shorts/t6gnqOQkOIg', titulo: 'Ayyy diosss… ese momento en el que se te olvida algo' },
+  { link: 'https://www.youtube.com/shorts/ML1MSJmY4C0', titulo: 'Burro peleó con su esposa la Dragona… pero encontró la solución en asesorías turísticas' },
+  { link: 'https://www.youtube.com/shorts/r1Vi_XdzcmQ', titulo: 'Descubre la magia de hospedarte en Meliá Orlando Celebration' }
 ];
