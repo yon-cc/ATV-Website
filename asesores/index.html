@@ -1,4 +1,8 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Portal de asesores · AT Viaja por el Mundo</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Cotizador Viaja por el Mundo</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://accounts.google.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; connect-src 'self' data: blob: https://api.anthropic.com https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://*.googleusercontent.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Portal Equipo AT · Asesorías Turísticas</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Cotizador Viaja por el Mundo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
@@ -2537,32 +2541,45 @@ async function startSession(p){
 .atp-badge[hidden]{display:none}.atp-badge b{color:#8fe6d9;font-weight:700}.atp-badge b.bad{color:#ffb4b4}
 .atp-badge button{border:0;border-radius:999px;padding:6px 11px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .atp-g{width:20px;height:20px;border-radius:50%;background:#fff;color:#1C468D;display:grid;place-items:center;font-weight:900;font-size:12px}
+.atp-sec{margin:14px 0 0;text-align:center;font-size:12px;color:#66748f}
+.atp-who{display:flex;align-items:center;gap:10px;background:#f6f8fc;border-radius:14px;padding:10px 12px;margin-bottom:14px}.atp-who img{width:38px;height:38px;border-radius:50%}.atp-who b{display:block;font-size:14px}.atp-who small{color:#66748f;font-size:12px}
+.atp-steps i.on{background:#47C0B0}.atp-mail{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#atpPin,#atpPin2{letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPin2::placeholder{letter-spacing:normal;font-size:15px}
 @media print{.atp,.atp-badge{display:none!important}}
 </style>
 <div class="atp" id="atp" hidden>
  <div class="atp-card" role="dialog" aria-modal="true" aria-label="Portal de asesores">
-  <div class="atp-top"><img src="../img/iso-globo.png" alt=""><div><b>Portal de asesores</b><small>Asesorías Turísticas Viaja por el Mundo</small></div></div>
-  <div class="atp-steps"><i id="atpDot1"></i><i id="atpDot2"></i></div>
+  <div class="atp-top"><img src="../img/iso-globo.png" alt=""><div><b>Portal Equipo AT</b><small>Asesorías Turísticas Viaja por el Mundo</small></div></div>
+  <div class="atp-steps"><i id="atpDot1"></i><i id="atpDot2"></i><i id="atpDot3"></i></div>
   <section id="atpS1">
-   <h2>1. Motor de IA</h2>
-   <p class="l">Elige el motor que lee tus pantallazos y arma la cotización, y pega la clave de la agencia.</p>
+   <h2>Inicia sesión</h2>
+   <p class="l">Entra con tu cuenta de Google autorizada. Tu nombre y tu foto salen en las cotizaciones, y todo se guarda cifrado en tu Google Drive y en este equipo.</p>
+   <button type="button" class="atp-btn g" id="atpGoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continuar con Google</button>
+   <p class="atp-msg" id="atpMsg1" aria-live="polite"></p>
+   <p class="atp-sec">🔒 Cifrado AES-256 · Bloqueo automático a los 15 min</p>
+  </section>
+  <section id="atpS2" hidden>
+   <div class="atp-who" id="atpWho"></div>
+   <h2 id="atpPinT">Escribe tu PIN</h2>
+   <p class="l" id="atpPinL"></p>
+   <input type="password" id="atpPin" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="PIN (mínimo 6 números)" aria-label="PIN">
+   <div id="atpPinNew" hidden><input type="password" id="atpPin2" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Repite el PIN" aria-label="Repite el PIN" style="margin-top:10px"></div>
+   <p class="atp-msg" id="atpMsg2" aria-live="polite"></p>
+   <button type="button" class="atp-btn" id="atpUnlock">Desbloquear</button>
+   <button type="button" class="atp-link" id="atpOther">← Usar otra cuenta de Google</button>
+  </section>
+  <section id="atpS3" hidden>
+   <h2>Motor de IA</h2>
+   <p class="l">Elige el motor que lee tus pantallazos y arma la cotización, y pega la clave de la agencia. Se guarda cifrada con tu PIN.</p>
    <div class="atp-eng">
     <label><input type="radio" name="atpEng" value="claude" checked><span>Claude<small>Haiku · recomendado</small></span></label>
     <label><input type="radio" name="atpEng" value="gemini"><span>Gemini<small>Google</small></span></label>
    </div>
    <input type="password" id="atpKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Clave del motor de IA">
-   <p class="hint"><span id="atpWhere"></span> Se guarda solo en este equipo.</p>
-   <p class="atp-msg" id="atpMsg1" aria-live="polite"></p>
-   <button type="button" class="atp-btn" id="atpTest">Probar y continuar</button>
-   <div class="atp-row"><span></span><button type="button" class="atp-link" id="atpForget">Borrar clave de este equipo</button></div>
-  </section>
-  <section id="atpS2" hidden>
-   <h2>2. Inicia sesión</h2>
-   <div class="atp-sum">✓ <span id="atpEngSum"></span></div>
-   <p class="l">Entra con tu cuenta de Google. Tu nombre y tu foto salen en las cotizaciones, y todo se guarda en tu Google Drive (carpeta “Cotizaciones AT”) y en este equipo.</p>
-   <button type="button" class="atp-btn g" id="atpGoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continuar con Google</button>
-   <p class="atp-msg" id="atpMsg2" aria-live="polite"></p>
-   <button type="button" class="atp-link" id="atpBack">← Cambiar motor de IA</button>
+   <p class="hint" id="atpWhere"></p>
+   <p class="atp-msg" id="atpMsg3" aria-live="polite"></p>
+   <button type="button" class="atp-btn" id="atpTest">Probar y entrar</button>
+   <button type="button" class="atp-link" id="atpSkip" hidden>← Volver sin cambiar</button>
   </section>
  </div>
 </div>
