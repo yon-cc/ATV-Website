@@ -376,7 +376,7 @@
       if (!/ok/i.test(r.text)) throw { code: 'upstream' };
       AI = ai; await saveAI(ai); $('atpKey').value = '';
       $('atpTest').disabled = false;
-      if (me && CK) { sampleFn = makeDirectSample(AI); paintBtn(); $('atp').hidden = true; try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado.`) } catch (_) {} } else enter();
+      if (me && CK) { sampleFn = makeDirectSample(AI); paintBtn(); showApp(); try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado.`) } catch (_) {} } else enter();
     } catch (err) {
       $('atpTest').disabled = false;
       bad('atpMsg3', err.code === 'bad_key' ? 'La clave no es válida. Revísala y vuelve a pegarla.'
@@ -386,7 +386,13 @@
     }
   }
 
-  function paintBtn() { const b = $('btnEngine'); if (!b || !AI) return; const l = b.querySelector('.lbltxt'); if (l) l.innerHTML = ENGINES[AI.engine].name + '<span class="act"> activo</span>'; b.setAttribute('aria-label', 'Motor de IA: ' + ENGINES[AI.engine].name + ' activo') }
+  function paintBtn() {
+    const b = $('btnEngine'); if (!b) return; const l = b.querySelector('.lbltxt'), on = !!(AI && AI.key && ENGINES[AI.engine]);
+    const name = on ? ENGINES[AI.engine].name : 'Motor IA', st = on ? 'Activado' : 'Desactivado';
+    if (l) l.innerHTML = '<b>' + name + '</b><small>' + st + '</small>';
+    b.classList.toggle('off', !on); b.setAttribute('aria-label', 'Motor de IA: ' + name + ' ' + st.toLowerCase());
+  }
+  const showApp = () => { $('atp').hidden = true; document.documentElement.classList.add('atp-in') };
   async function enter() {
     sampleFn = makeDirectSample(AI); maxShots = 20; paintBtn();
     try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado. Sube tus archivos y toca Armar cotización.`) } catch (_) {}
@@ -396,7 +402,7 @@
     p.name = p.name || G.user.name || ''; p.email = G.user.email; p.google = true;
     if (G.user.picture) { const ph = await photoData(G.user.picture); if (ph) p.photo = ph }
     saveProfiles();
-    $('atp').hidden = true;
+    showApp();
     await startSession(p);
     $('btnEngine').hidden = false;
     armLock();
@@ -423,7 +429,7 @@
   $('atpOther').onclick = () => { LX.set('atp_last', null); lock('Elige tu cuenta de Google.') };
   $('atpTest').onclick = saveEngine;
   $('atpKey').addEventListener('keydown', e => { if (e.key === 'Enter') saveEngine() });
-  $('atpSkip').onclick = () => { if (AI) $('atp').hidden = true };
+  $('atpSkip').onclick = () => { if (AI) showApp() };
   $('btnEngine').onclick = () => step(3);
   $('btnUser').addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); lock('Sesión cerrada.') }, true);
   addEventListener('pagehide', () => { CK = null });
