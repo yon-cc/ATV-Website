@@ -1,14 +1,14 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://accounts.google.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; connect-src 'self' data: blob: https://api.anthropic.com https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://*.googleusercontent.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; worker-src 'self' blob:; connect-src 'self' data: blob: https://api.anthropic.com https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://*.googleusercontent.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Portal Equipo AT · Asesorías Turísticas</title><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Cotizador Viaja por el Mundo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="lib/html2canvas.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/qrcode.min.js"></script>
 <style>
 /* Layout: barra superior con acciones, fila de pasos tipo chips, editor en tarjetas (izq) y documento vivo (der). Móvil: pestañas. */
 :root{
@@ -877,12 +877,13 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .tpllocal{border-style:solid;background:var(--field)}
 .main.exp *{animation:none!important;transition:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation-duration:.001s!important;animation-delay:0s!important}}
+
 </style>
 
 <header class="top">
   <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.4</small></span></div>
   <button class="pill user" id="btnUser" title="Cerrar sesión o cambiar de asesor"><span class="uav" id="uav"></span><span class="lbltxt" id="uname"></span></button>
+  <button class="pill" id="btnEngine" title="Motor de IA y estado de Drive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="lbltxt">Motor IA</span><i class="atp-dot" id="atpDot" aria-hidden="true"></i></button>
   <button class="pill" id="btnOpen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbltxt">Cotizaciones</span></button>
   <button class="pill" id="btnNew"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="lbltxt">Nueva</span></button>
   <button class="pill" id="btnSave"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span class="lbltxt">Guardar</span></button>
@@ -904,10 +905,10 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Subir archivos para el asistente">
         <span class="tile" data-ico="upload"></span>
         <b class="desk">Arrastra aquí tus archivos</b><b class="mob">Toca para subir archivos</b>
-        <span>Pantallazos, fotos, PDF, Word, Excel, notas o texto: tarifas, hoteles, vuelos, itinerarios y chats.<span class="desk"> También funciona Ctrl+V.</span></span>
-        <span class="ftypes"><i>JPG</i><i>PNG</i><i>PDF</i><i>Word</i><i>Excel</i><i>CSV</i><i>TXT</i></span>
+        <span>Pantallazos, fotos (también del iPhone), PDF, Word, Excel, PowerPoint, correos o texto: tarifas, hoteles, vuelos, itinerarios y chats.<span class="desk"> También funciona Ctrl+V.</span></span>
+        <span class="ftypes"><i>JPG</i><i>PNG</i><i>HEIC</i><i>PDF</i><i>Word</i><i>Excel</i><i>PowerPoint</i><i>CSV</i><i>TXT</i></span>
       </div>
-      <input id="i_shots" type="file" accept="image/*,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.json,.rtf,.htm,.html,application/pdf,text/*" multiple hidden>
+      <input id="i_shots" type="file" accept="image/*,.heic,.heif,.pdf,.doc,.docx,.odt,.rtf,.txt,.md,.json,.xml,.htm,.html,.eml,.xlsx,.xls,.xlsm,.ods,.csv,.tsv,.pptx,.odp,application/pdf,text/*" multiple hidden>
       <div class="shots" id="shots"></div>
       <div class="docs" id="docs"></div>
       <label class="f full">Notas o texto (pega lo que encontraste)<textarea id="i_research" data-k="research.text" rows="3" placeholder="Ej.: Riu Palace Macao, 5 noches, junior suite, USD 1.850 por persona, vuelo Avianca 7:10 a.m.…"></textarea></label>
@@ -1093,7 +1094,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-h"><h2 id="sheetTitle">Cotizaciones</h2><button class="xbtn" id="sheetClose" aria-label="Cerrar">×</button></div>
     <label class="ssearch"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sSearch" type="search" placeholder="Buscar por destino, cliente, hotel o número…" autocomplete="off" aria-label="Buscar cotizaciones y plantillas"></label>
-    <section><div class="sh2"><b>Mis cotizaciones</b><small>Solo tú las ves, en este aparato</small></div>
+    <section><div class="sh2"><b>Mis cotizaciones</b><small>Solo tú las ves · cifradas y sincronizadas con tu Drive</small></div>
       <div class="sheet-acts"><button class="pill btn" id="sNew">+ Nueva cotización</button><button class="pill btn ghost" id="sDraft">Seguir con la última</button><button class="pill btn ghost" id="sExp">Exportar</button><button class="pill btn ghost" id="sImp">Importar</button><input id="i_imp" type="file" accept=".json,application/json" hidden></div>
       <p class="hint" style="margin:0 0 10px">Exporta tu historial para pasarlo a otro navegador, computador o celular, o como copia de seguridad.</p>
       <div class="slist" id="myList"></div></section>
@@ -1979,19 +1980,23 @@ function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t
 const shots=[];let maxShots=20;
 function renderShots(){document.getElementById("shots").innerHTML=shots.map((f,i)=>`<div class="shot"><img src="${f._url}" alt="Imagen ${i+1}"><button data-shot="${i}" aria-label="Quitar">×</button></div>`).join("")}
 const docs=[];
-const kindOf=f=>{const n=(f.name||"").toLowerCase();if(/\.pdf$/.test(n)||f.type==="application/pdf")return "pdf";if(/\.docx$/.test(n))return "word";if(/\.(xlsx|xls|csv)$/.test(n))return "excel";if(/\.doc$/.test(n))return "doc";if(/\.(txt|md|json|rtf|html?)$/.test(n)||/^text\//.test(f.type))return "txt";return ""};
-const KLBL={pdf:"PDF",word:"DOC",excel:"XLS",txt:"TXT"};
+const kindOf=f=>{const n=(f.name||"").toLowerCase();if(/\.pdf$/.test(n)||f.type==="application/pdf")return "pdf";if(/\.(docx|docm|dotx)$/.test(n))return "word";if(/\.(xlsx|xlsm|xls|ods|csv|tsv)$/.test(n))return "excel";if(/\.doc$/.test(n))return "doc";if(/\.(pptx|ppsx)$/.test(n))return "ppt";if(/\.(odt|odp)$/.test(n))return "odf";if(/\.(txt|md|json|xml|rtf|html?|eml|log)$/.test(n)||/^text\//.test(f.type))return "txt";return ""};
+const KLBL={pdf:"PDF",word:"DOC",doc:"DOC",excel:"XLS",ppt:"PPT",odf:"ODF",txt:"TXT"};
 function renderDocs(){document.getElementById("docs").innerHTML=docs.map((f,i)=>`<div class="doc"><span class="dt ${f._k}">${KLBL[f._k]}</span><span class="dn"><b>${esc(f.name)}</b><small>${f.size>1048576?(f.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(f.size/1024))+" KB"}</small></span><button data-doc="${i}" aria-label="Quitar archivo">×</button></div>`).join("")}
 function thumbData(f,done){try{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,220/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);f._url=c.toDataURL("image/jpeg",.8);done()};im.onerror=()=>{};im.src=r.result};r.readAsDataURL(f)}catch(e){}}
-function addShots(files){for(const f of files){
-  if(f.type&&f.type.startsWith("image/")){if(shots.length>=maxShots){toast(`Máximo ${maxShots} imágenes`);continue}f._url="";shots.push(f);thumbData(f,renderShots);continue}
-  const k=kindOf(f);if(k==="doc"){toast("Los .doc antiguos no se pueden leer: guárdalo como .docx o PDF");continue}
-  if(!k){toast(`No puedo leer “${f.name}”. Usa imagen, PDF, Word, Excel o texto`);continue}
+const isHeic=f=>/hei[cf]$/i.test(f.type||"")||/\.hei[cf]$/i.test(f.name||"");
+async function addShots(files){files=[...files];const out=[];
+  for(const f of files){if(isHeic(f)){try{toast("Convirtiendo foto del iPhone…");await loadLib("heic");const b=await window.heic2any({blob:f,toType:"image/jpeg",quality:.92});out.push(new File([Array.isArray(b)?b[0]:b],(f.name||"foto").replace(/\.hei[cf]$/i,"")+".jpg",{type:"image/jpeg"}))}catch(e){toast(`No se pudo abrir “${f.name}”. Expórtala como JPG`)}}else out.push(f)}
+  addShots2(out)}
+function addShots2(files){for(const f of files){
+  if((f.type&&f.type.startsWith("image/"))||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name||"")){if(shots.length>=maxShots){toast(`Máximo ${maxShots} imágenes`);continue}f._url="";shots.push(f);thumbData(f,renderShots);continue}
+  const k=kindOf(f);
+  if(!k){toast(`No puedo leer “${f.name}”. Usa imagen, PDF, Word, Excel, PowerPoint o texto`);continue}
   if(f.size>25*1048576){toast(`“${f.name}” pesa más de 25 MB`);continue}
   if(docs.length>=10){toast("Máximo 10 documentos");continue}f._k=k;docs.push(f)}
   renderShots();renderDocs()}
 document.getElementById("docs").addEventListener("click",e=>{const b=e.target.closest("[data-doc]");if(!b)return;docs.splice(+b.dataset.doc,1);renderDocs()});
-const LIBS={zip:"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",pdf:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",word:"https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",excel:"https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"};
+const LIBS={zip:"lib/jszip.min.js",pdf:"lib/pdf.min.js",word:"lib/mammoth.browser.min.js",excel:"lib/xlsx.full.min.js",heic:"lib/heic2any.min.js"};
 const libLoads={};
 function loadLib(k){return libLoads[k]||(libLoads[k]=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=LIBS[k];sc.onload=()=>res();sc.onerror=()=>{delete libLoads[k];rej(new Error("lib"))};document.head.appendChild(sc)}))}
 /* convierte cada documento en texto (y páginas en imagen si el PDF es escaneado) para que Claude lo lea */
@@ -2000,8 +2005,14 @@ async function readDocs(maxImgs){const texts=[],imgs=[];let budget=60000;
     try{
       if(f._k==="txt"){t=await f.text();if(/\.(html?|rtf)$/i.test(f.name))t=t.replace(/<[^>]+>/g," ").replace(/\\[a-z]+-?\d* ?|[{}]/g," ")}
       else if(f._k==="word"){await loadLib("word");t=(await window.mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+      else if(f._k==="ppt"){await loadLib("zip");const z=await window.JSZip.loadAsync(await f.arrayBuffer());const sl=Object.keys(z.files).filter(n=>/^ppt\/(slides|notesSlides)\/\w+\d+\.xml$/.test(n)).sort((a,b)=>(+a.match(/(\d+)\.xml/)[1])-(+b.match(/(\d+)\.xml/)[1]));
+        for(const n of sl){const x=await z.file(n).async("string");const tx=[...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>m[1]).join(" ");if(tx.trim())t+=`\n[${n.includes("notes")?"Notas":"Diapositiva"} ${n.match(/(\d+)\.xml/)[1]}]\n`+tx}
+        const md=Object.keys(z.files).filter(n=>/^ppt\/media\/.+\.(png|jpe?g)$/i.test(n)).slice(0,Math.max(0,maxImgs-imgs.length));for(const n of md)imgs.push(new File([await z.file(n).async("blob")],n.split("/").pop(),{type:/png$/i.test(n)?"image/png":"image/jpeg"}))}
+      else if(f._k==="odf"){await loadLib("zip");const z=await window.JSZip.loadAsync(await f.arrayBuffer());const x=await z.file("content.xml").async("string");t=x.replace(/<text:(p|h)[^>]*>/g,"\n").replace(/<text:tab\/>/g,"\t").replace(/<[^>]+>/g,"")}
+      else if(f._k==="doc"){const u=new Uint8Array(await f.arrayBuffer());let cur="",parts=[];for(let i=0;i+1<u.length;i+=2){const c=u[i]|(u[i+1]<<8);if((c>=32&&c<0xD800)||c===10||c===13||c===9)cur+=String.fromCharCode(c);else{if(cur.length>=6)parts.push(cur);cur=""}}if(cur.length>=6)parts.push(cur);
+        let a=parts.join("\n");if(a.replace(/\s/g,"").length<40){a="";let c8="";for(const b of u){if((b>=32&&b<127)||b>=160||b===10||b===13||b===9)c8+=String.fromCharCode(b);else{if(c8.length>=6)a+=c8+"\n";c8=""}}}t=a}
       else if(f._k==="excel"){await loadLib("excel");const wb=window.XLSX.read(await f.arrayBuffer(),{type:"array"});t=wb.SheetNames.map(n=>`Hoja: ${n}\n`+window.XLSX.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false})).join("\n\n")}
-      else if(f._k==="pdf"){await loadLib("pdf");const lib=window.pdfjsLib;try{lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}
+      else if(f._k==="pdf"){await loadLib("pdf");const lib=window.pdfjsLib;try{lib.GlobalWorkerOptions.workerSrc="lib/pdf.worker.min.js"}catch(e){}
         const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;const n=Math.min(pdf.numPages,30);
         for(let i=1;i<=n;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();t+=`\n[Página ${i}]\n`+tc.items.map(x=>x.str+(x.hasEOL?"\n":" ")).join("")}
         if(t.replace(/\s|\[Página \d+\]/g,"").length<80){for(let i=1;i<=Math.min(pdf.numPages,4)&&imgs.length<maxImgs;i++){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1.6});const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;imgs.push(await new Promise(r=>c.toBlob(r,"image/jpeg",.85)))}}}
@@ -2191,7 +2202,7 @@ function uSet(o){try{localStorage.setItem(uKey(),JSON.stringify(o))}catch(e){}}
 function paintUsage(){const u=uGet(),n=u.n||0,lim=!!u.limited;const pct=lim?100:Math.min(100,Math.round(n/U_GOAL*100));
   const bar=document.getElementById("uBar");bar.style.width=pct+"%";bar.className=lim?"full":pct>=75?"warn":"";
   document.getElementById("uCount").textContent=lim?"Límite alcanzado":`${n} uso${n===1?"":"s"}${sampleFn&&sampleFn.isApi?"":" · aprox. "+pct+"%"}`;
-  document.getElementById("uNote").textContent=lim?"Tu cuenta llegó al límite de uso. Se reinicia en unas horas; mientras tanto llena a mano.":sampleFn&&sampleFn.isApi?"Usos de la IA de la agencia hoy en este perfil.":"Conteo aproximado de este perfil en este dispositivo. El uso real de tu cuenta lo ves en Claude → Configuración → Uso."}
+  document.getElementById("uNote").textContent=lim?"Tu cuenta llegó al límite de uso. Se reinicia en unas horas; mientras tanto llena a mano.":sampleFn&&sampleFn.isApi?"Usos de la IA de la agencia hoy en este perfil.":"Conteo aproximado de este perfil en este dispositivo. El consumo real lo ves en la consola de tu motor de IA."}
 function uAdd(){const u=uGet();u.n=(u.n||0)+1;u.limited=false;uSet(u);paintUsage()}
 function uLimit(){const u=uGet();u.limited=true;uSet(u);paintUsage()}
 /* conexión con la IA de Claude: diagnóstico claro y botón para activar permisos */
@@ -2519,6 +2530,15 @@ async function startSession(p){
 </script>
 <style>
 #iaCfg,#iaCodeBox{display:none!important}
+header.top{position:relative}
+#btnEngine{position:relative}
+.atp-dot{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#47C0B0;box-shadow:0 0 0 2px #1C468D}
+.atp-dot.busy{background:#f0b429}.atp-dot.bad{background:#ff6b6b}
+.atp-state{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#66748f;margin:12px 0 0}
+@media (max-width:920px){#btnEngine .lbltxt{display:none}#btnEngine{padding-inline:14px}}
+@media (max-width:640px){#btnEngine{position:absolute;top:12px;right:70px;padding:0;width:44px;height:44px;min-width:0;justify-content:center;border-radius:50%}#btnEngine .atp-dot{top:3px;right:3px}}
+@media (max-width:560px){.srow{flex-wrap:wrap}.srow .tx{flex:1 1 calc(100% - 56px);min-width:0}.srow .acts{flex:1 1 100%;justify-content:flex-end;margin-top:6px}}
+@media print{.atp{display:none!important}}
 .atp{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:radial-gradient(70% 70% at 50% 40%,#1C468D,#0D3063 70%,#071a3a);font-family:inherit;color:#0f1f3d;overflow:auto}
 .atp[hidden]{display:none}
 .atp-card{width:min(460px,100%);background:#fff;border-radius:24px;padding:30px 28px 26px;box-shadow:0 30px 80px -20px rgba(0,0,0,.55)}
@@ -2537,15 +2557,12 @@ async function startSession(p){
 .atp-msg{min-height:18px;font-size:13px;margin:10px 0 0;color:#1C468D}.atp-msg.bad{color:#d14343}
 .atp-sum{display:flex;align-items:center;gap:8px;background:#e4f6f3;color:#0D3063;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:14px}
 .atp-row{display:flex;justify-content:space-between;gap:10px}
-.atp-badge{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:#0D3063;color:#fff;border-radius:999px;padding:7px 8px 7px 12px;font-size:12.5px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:calc(100% - 20px)}
-.atp-badge[hidden]{display:none}.atp-badge b{color:#8fe6d9;font-weight:700}.atp-badge b.bad{color:#ffb4b4}
-.atp-badge button{border:0;border-radius:999px;padding:6px 11px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .atp-g{width:20px;height:20px;border-radius:50%;background:#fff;color:#1C468D;display:grid;place-items:center;font-weight:900;font-size:12px}
 .atp-sec{margin:14px 0 0;text-align:center;font-size:12px;color:#66748f}
 .atp-who{display:flex;align-items:center;gap:10px;background:#f6f8fc;border-radius:14px;padding:10px 12px;margin-bottom:14px}.atp-who img{width:38px;height:38px;border-radius:50%}.atp-who b{display:block;font-size:14px}.atp-who small{color:#66748f;font-size:12px}
 .atp-steps i.on{background:#47C0B0}.atp-mail{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #atpPin,#atpPin2{letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPin2::placeholder{letter-spacing:normal;font-size:15px}
-@media print{.atp,.atp-badge{display:none!important}}
+@media print{.atp,}
 </style>
 <div class="atp" id="atp" hidden>
  <div class="atp-card" role="dialog" aria-modal="true" aria-label="Portal de asesores">
@@ -2579,11 +2596,11 @@ async function startSession(p){
    <p class="hint" id="atpWhere"></p>
    <p class="atp-msg" id="atpMsg3" aria-live="polite"></p>
    <button type="button" class="atp-btn" id="atpTest">Probar y entrar</button>
-   <button type="button" class="atp-link" id="atpSkip" hidden>← Volver sin cambiar</button>
+   <p class="atp-state" id="atpState" hidden></p>
+   <button type="button" class="atp-link" id="atpSkip" hidden>← Volver al cotizador sin cambiar</button>
   </section>
  </div>
 </div>
-<div class="atp-badge" id="atpBadge" hidden></div>
 <script src="config.js"></script>
 <script src="portal.js"></script>
 </body></html>

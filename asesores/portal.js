@@ -142,16 +142,16 @@
     const fd = new FormData();
     fd.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
     fd.append('file', blob);
-    const url = existingId ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+    const url = existingId ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id,modifiedTime` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
     const r = await gfetch(url, { method: existingId ? 'PATCH' : 'POST', body: fd });
     if (r.status === 404 && existingId) return upload(name, blob, null, props);
     if (!r.ok) throw { code: 'drive', status: r.status };
-    return (await r.json()).id;
+    return r.json();
   }
   async function listByProp(prop) {
     const fid = await folderId();
     const q = encodeURIComponent(`'${fid}' in parents and trashed=false and appProperties has { key='${prop}' and value='1' }`);
-    const r = await (await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,appProperties)&pageSize=500`)).json();
+    const r = await (await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,appProperties)&pageSize=500`)).json();
     return r.files || [];
   }
   const encBlob = async v => new Blob([JSON.stringify({ app: 'Portal AT', v: 2, box: await enc(v) })], { type: 'application/octet-stream' });
@@ -165,40 +165,67 @@
   const syncKey = () => 'atp_sync_' + SUB;
   const syncMap = () => { try { return JSON.parse(LX.get(syncKey()) || '{}') } catch (e) { return {} } };
   const saveMap = m => LX.set(syncKey(), JSON.stringify(m));
-  let syncT = 0, syncing = false;
-  const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(syncNow, 2500) };
+  let syncT = 0, syncing = false, pullT = 0, autoOn = false;
+  const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(syncNow, 2000) };
   async function syncNow() {
-    if (syncing || !CK || !me || !me.google) return; syncing = true; setSync('Guardando cifrado en tu Drive…');
+    if (syncing || !CK || !me || !me.google || !G.token) return; syncing = true; setSync('busy', 'Guardando en tu Drive…');
     try {
-      const map = syncMap(); let n = 0;
+      const map = syncMap();
       for (const q of savedList()) {
         const num = q.quote && q.quote.number; if (!num) continue;
         const stamp = q.savedAt || '';
         if (map[num] && map[num].s === stamp) continue;
-        const id = await upload(`${num.replace(/[^\w-]/g, '')}.atenc`, await encBlob(await fullQuote(q)), map[num] && map[num].id, { atQuote: '1' });
-        map[num] = { id, s: stamp }; saveMap(map); n++;
+        const f = await upload(`${num.replace(/[^\w-]/g, '')}.atenc`, await encBlob(await fullQuote(q)), map[num] && map[num].id, { atQuote: '1' });
+        map[num] = { id: f.id, s: stamp, m: f.modifiedTime }; saveMap(map);
       }
-      setSync(n ? `Drive ✓ cifrado (${n} actualizada${n > 1 ? 's' : ''})` : 'Drive ✓ cifrado');
-    } catch (e) { setSync('No se pudo guardar en Drive. Siguen cifradas en este equipo.', true) }
+      setSync('ok', 'Todo guardado y cifrado en tu Drive');
+    } catch (e) { setSync('bad', 'No se pudo guardar en Drive. Tus cotizaciones siguen cifradas en este equipo.') }
     syncing = false;
   }
-  async function pullFromDrive() {
-    setSync('Trayendo tus cotizaciones de Drive…');
+  /* trae lo nuevo o cambiado desde cualquier otro equipo */
+  async function pullNow() {
+    if (syncing || !CK || !me || !me.google || !G.token) return; syncing = true;
+    let changed = 0;
     try {
-      const files = await listByProp('atQuote'), list = savedList(), map = syncMap(); let added = 0, bad = 0;
-      const have = new Set(Object.values(map).map(x => x.id));
+      const files = await listByProp('atQuote'), map = syncMap(), byId = {};
+      Object.entries(map).forEach(([num, v]) => { byId[v.id] = num });
+      const list = savedList();
       for (const f of files) {
-        if (have.has(f.id)) continue;
-        let q; try { q = await readBox(f.id) } catch (e) { bad++; continue }
-        const num = q && q.quote && q.quote.number; if (!num || list.some(x => x.quote && x.quote.number === num)) continue;
-        const c = (await dehydrate(JSON.parse(JSON.stringify(q)))) || q;
-        list.push(c); map[num] = { id: f.id, s: c.savedAt || '' }; added++;
+        const known = byId[f.id] && map[byId[f.id]];
+        if (known && known.m === f.modifiedTime) continue;
+        let q; try { q = await readBox(f.id) } catch (e) { continue }
+        const num = q && q.quote && q.quote.number; if (!num) continue;
+        const i = list.findIndex(x => x.quote && x.quote.number === num);
+        const local = i >= 0 ? list[i] : null;
+        const remoteNewer = !local || String(q.savedAt || '') > String(local.savedAt || '');
+        if (remoteNewer) {
+          const c = (await dehydrate(JSON.parse(JSON.stringify(q)))) || q;
+          if (i >= 0) list[i] = c; else list.push(c);
+          changed++;
+        }
+        map[num] = { id: f.id, s: remoteNewer ? (q.savedAt || '') : '', m: f.modifiedTime };
       }
-      if (added) { list.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || ''))); await ST.setAsync(LS.saved, list.slice(0, 200)); saveMap(map); try { refreshLoad() } catch (e) {} }
-      setSync(added ? `${added} cotización${added > 1 ? 'es' : ''} traída${added > 1 ? 's' : ''} de Drive ✓` : bad ? `Drive ✓ (${bad} no se pudieron abrir con este PIN)` : 'Drive ✓ cifrado', !!bad && !added);
-    } catch (e) { setSync('No se pudo leer tu Drive.', true) }
+      saveMap(map);
+      if (changed) {
+        list.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+        syncing = false; await ST.setAsync(LS.saved, list.slice(0, 200)); syncing = true;
+        if (me) { me.count = Math.min(list.length, 200); saveProfiles() }
+        try { refreshLoad() } catch (e) {}
+      }
+      setSync('ok', changed ? `${changed} cotización${changed > 1 ? 'es' : ''} actualizada${changed > 1 ? 's' : ''} desde tus otros equipos` : 'Todo al día con tu Drive');
+    } catch (e) { setSync('bad', 'No se pudo revisar tu Drive. Se reintenta en un momento.') }
+    syncing = false;
+    scheduleSync();
   }
-  function setSync(t, bad) { const el = $('atpSync'); if (el) { el.textContent = t; el.classList.toggle('bad', !!bad) } }
+  function startAutoSync() {
+    pullNow();
+    if (autoOn) return; autoOn = true;
+    pullT = setInterval(() => { if (document.visibilityState === 'visible') pullNow() }, 60000);
+    addEventListener('focus', () => pullNow());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullNow() });
+  }
+  let syncText = '';
+  function setSync(st, t) { syncText = t; const d = $('atpDot'); if (d) d.className = 'atp-dot' + (st === 'ok' ? '' : ' ' + st); const b = $('btnEngine'); if (b) b.title = 'Motor de IA · ' + t; const e = $('atpState'); if (e) e.textContent = (st === 'bad' ? '⚠️ ' : '🔒 ') + t }
 
   /* ---------- conexión con el cotizador ---------- */
   ST.setAsync = async (k, v) => {
@@ -210,15 +237,15 @@
   const _saveFile = saveFile;
   saveFile = async (blob, ext, name) => {
     const r = await _saveFile(blob, ext, name);
-    if (CK && me && me.google && CFG.copyFilesToDrive !== false && /^(pdf|png|jpe?g)$/i.test(ext || ''))
-      upload(name || fname(ext), blob, null, { atFile: '1' }).then(() => setSync('Archivo para el cliente guardado en tu Drive ✓')).catch(() => {});
+    if (CK && G.token && me && me.google && CFG.copyFilesToDrive !== false && /^(pdf|png|jpe?g)$/i.test(ext || ''))
+      upload(name || fname(ext), blob, null, { atFile: '1' }).catch(() => {});
     return r;
   };
 
   /* ---------- pantallas ---------- */
   const views = ['atpS1', 'atpS2', 'atpS3'];
   function step(n) {
-    $('atp').hidden = false; $('atpBadge').hidden = true;
+    $('atp').hidden = false;
     views.forEach((v, i) => { $(v).hidden = i + 1 !== n });
     ['atpDot1', 'atpDot2', 'atpDot3'].forEach((d, i) => { $(d).classList.toggle('on', i + 1 <= n); $(d).classList.toggle('done', i + 1 < n) });
     ['atpMsg1', 'atpMsg2', 'atpMsg3'].forEach(m => { $(m).textContent = ''; $(m).className = 'atp-msg' });
@@ -240,6 +267,8 @@
     if (n === 3) {
       document.querySelectorAll('[name=atpEng]').forEach(r => r.checked = r.value === ((AI && AI.engine) || 'claude'));
       $('atpKey').value = ''; paintEng(); setTimeout(() => $('atpKey').focus(), 60);
+      const inApp = !!(me && CK); $('atpSkip').hidden = !inApp; $('atpState').hidden = !inApp;
+      if (inApp) $('atpState').textContent = ($('atpDot').classList.contains('bad') ? '⚠️ ' : '🔒 ') + (syncText || 'Todo guardado y cifrado en tu Drive');
     }
   }
   const bad = (id, t) => { $(id).className = 'atp-msg bad'; $(id).textContent = t };
@@ -257,6 +286,7 @@
       await getToken('select_account');
       const r = await gfetch('https://www.googleapis.com/oauth2/v3/userinfo'); if (!r.ok) throw { code: 'userinfo' };
       G.user = await r.json(); SUB = G.user.sub; LX.set('atp_last_email', G.user.email || '');
+      LX.set('atp_last', JSON.stringify({ sub: G.user.sub, name: G.user.name, email: G.user.email, picture: G.user.picture || '' }));
       info('atpMsg1', 'Revisando tu llave de seguridad…');
       driveVer = await driveVerifier();
       pinIsNew = !LX.get(verKey()) && !driveVer;
@@ -267,6 +297,15 @@
         : e.code === 'gsi' ? 'No cargó el servicio de Google. Revisa tu internet.'
         : 'No se pudo iniciar sesión. Si tu correo no está autorizado, pídele al administrador que lo agregue.');
     }
+  }
+  /* conecta Google sin pedir otra vez la cuenta (dentro del clic de Desbloquear) */
+  async function quietGoogle() {
+    try {
+      await getToken('');
+      const r = await gfetch('https://www.googleapis.com/oauth2/v3/userinfo'); if (!r.ok) return false;
+      const u = await r.json(); if (u.sub !== SUB) { G.token = null; return 'other' }
+      G.user = u; return true;
+    } catch (e) { return false }
   }
   async function unlock() {
     const pin = $('atpPin').value.trim();
@@ -283,8 +322,9 @@
       else ok = true; // PIN nuevo
       if (!ok) { tries++; $('atpUnlock').disabled = false; return bad('atpMsg2', tries >= 5 ? 'PIN incorrecto. Si lo olvidaste, tus cotizaciones cifradas no se pueden abrir: habla con el administrador.' : 'PIN incorrecto.') }
       CK = key;
+      if (!G.token) { const g = await quietGoogle(); if (g === 'other') { CK = null; $('atpUnlock').disabled = false; return bad('atpMsg2', 'La cuenta de Google abierta no es la tuya. Toca “Usar otra cuenta de Google”.') } }
       if (!local) LX.set(verKey(), JSON.stringify(await enc('AT-ok')));
-      if (!driveVer) { try { await upload('llave-portal.atenc', await encBlob('AT-ok'), null, { atKey: '1' }) } catch (e) {} }
+      if (!driveVer && G.token) { try { await upload('llave-portal.atenc', await encBlob('AT-ok'), null, { atKey: '1' }) } catch (e) {} }
       AI = await loadAI();
       $('atpUnlock').disabled = false;
       if (AI && AI.key) return enter(); else step(3);
@@ -301,7 +341,8 @@
       const r = await makeDirectSample(ai)('Responde solo: OK');
       if (!/ok/i.test(r.text)) throw { code: 'upstream' };
       AI = ai; await saveAI(ai); $('atpKey').value = '';
-      $('atpTest').disabled = false; enter();
+      $('atpTest').disabled = false;
+      if (me && CK) { sampleFn = makeDirectSample(AI); $('atp').hidden = true; try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado.`) } catch (_) {} } else enter();
     } catch (err) {
       $('atpTest').disabled = false;
       bad('atpMsg3', err.code === 'bad_key' ? 'La clave no es válida. Revísala y vuelve a pegarla.'
@@ -318,22 +359,14 @@
     let p = profiles.find(x => x.id === id);
     if (!p) { p = { id, name: G.user.name || '', phone: '', pin: '' }; profiles.push(p) }
     p.name = p.name || G.user.name || ''; p.email = G.user.email; p.google = true;
-    const ph = await photoData(G.user.picture); if (ph) p.photo = ph;
+    if (G.user.picture) { const ph = await photoData(G.user.picture); if (ph) p.photo = ph }
     saveProfiles();
     $('atp').hidden = true;
     await startSession(p);
-    paintBadge();
+    $('btnEngine').hidden = false;
     armLock();
-    if (!savedList().length) pullFromDrive(); else scheduleSync();
+    if (G.token) startAutoSync(); else setSync('bad', 'Drive sin conectar. Bloquea y vuelve a entrar para reconectar.');
   }
-  function paintBadge() {
-    $('atpBadge').hidden = false;
-    $('atpBadge').innerHTML = `<span class="atp-lockico" aria-hidden="true">🔒</span><span class="atp-mail">${esc(G.user.email || '')}</span><b id="atpSync">Drive ✓ cifrado</b><button type="button" id="atpPull">Traer de Drive</button><button type="button" id="atpAiBtn">Motor de IA</button><button type="button" id="atpLockBtn">Bloquear</button>`;
-    $('atpPull').onclick = pullFromDrive;
-    $('atpAiBtn').onclick = () => { $('atpBadge').hidden = true; step(3); $('atpSkip').hidden = false };
-    $('atpLockBtn').onclick = () => lock();
-  }
-
   /* ---------- bloqueo ---------- */
   let lockT = 0;
   function armLock() {
@@ -352,15 +385,20 @@
   $('atpGoogle').onclick = googleLogin;
   $('atpUnlock').onclick = unlock;
   [$('atpPin'), $('atpPin2')].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') unlock() }));
-  $('atpOther').onclick = () => lock('Sesión cerrada.');
+  $('atpOther').onclick = () => { LX.set('atp_last', null); lock('Elige tu cuenta de Google.') };
   $('atpTest').onclick = saveEngine;
   $('atpKey').addEventListener('keydown', e => { if (e.key === 'Enter') saveEngine() });
-  $('atpSkip').onclick = () => { if (AI) { $('atp').hidden = true; paintBadge() } };
+  $('atpSkip').onclick = () => { if (AI) $('atp').hidden = true };
+  $('btnEngine').onclick = () => step(3);
   $('btnUser').addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); lock('Sesión cerrada.') }, true);
   addEventListener('pagehide', () => { CK = null });
 
   /* ---------- arranque ---------- */
   gate.hidden = true;
-  step(1);
-  try { const m = sessionStorage.getItem('atp_msg'); if (m) { info('atpMsg1', m); sessionStorage.removeItem('atp_msg') } } catch (e) {}
+  const last = (() => { try { return JSON.parse(LX.get('atp_last') || 'null') } catch (e) { return null } })();
+  if (last && last.sub && LX.get('atp_v_' + last.sub) && CFG.googleClientId) {
+    G.user = last; SUB = last.sub; pinIsNew = false; driveVer = null; step(2);
+  } else step(1);
+
+  try { const m = sessionStorage.getItem('atp_msg'); if (m) { info($('atpS2').hidden ? 'atpMsg1' : 'atpMsg2', m); sessionStorage.removeItem('atp_msg') } } catch (e) {}
 })();
