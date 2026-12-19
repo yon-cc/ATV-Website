@@ -53,37 +53,65 @@
   /* ---------- 3. motor de IA ---------- */
   function makeDirectSample(ai) {
     const eng = ENGINES[ai.engine] || ENGINES.claude, model = ai.model || eng.model;
-    const call = async (prompt, opts = {}) => {
+    const JSYS = 'Respondes ÚNICAMENTE con un objeto JSON válido: sin texto antes ni después, sin bloques de código ni comentarios. Comillas dobles escapadas dentro de los textos.';
+    const call = async (prompt, opts = {}, json = false, quick = false) => {
       const imgs = [];
       for (const b of (opts.images || []).slice(0, 20)) imgs.push(await blobToB64(b));
       const text = typeof prompt === 'string' ? prompt : JSON.stringify(prompt);
       let r, d = {};
-      try {
+      const send = (thinkOff) => {
         if (ai.engine === 'gemini') {
-          r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          const gc = { maxOutputTokens: 32768 }; if (json) gc.responseMimeType = 'application/json';
+          return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
             method: 'POST', signal: opts.signal, referrerPolicy: 'no-referrer',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ai.key },
-            body: JSON.stringify({ contents: [{ role: 'user', parts: [...imgs.map(i => ({ inline_data: { mime_type: i.media_type, data: i.data } })), { text }] }], generationConfig: { maxOutputTokens: 8192 } })
-          });
-        } else {
-          r = await fetch('https://api.anthropic.com/v1/messages', {
-            method: 'POST', signal: opts.signal, referrerPolicy: 'no-referrer',
-            headers: { 'Content-Type': 'application/json', 'x-api-key': ai.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-            body: JSON.stringify({ model, max_tokens: 8192, messages: [{ role: 'user', content: [...imgs.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.media_type, data: i.data } })), { type: 'text', text }] }] })
+            body: JSON.stringify({ ...(json ? { systemInstruction: { parts: [{ text: JSYS }] } } : {}), contents: [{ role: 'user', parts: [...imgs.map(i => ({ inline_data: { mime_type: i.media_type, data: i.data } })), { text }] }], generationConfig: gc })
           });
         }
+        const body = { model, max_tokens: 20000, messages: [{ role: 'user', content: [...imgs.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.media_type, data: i.data } })), { type: 'text', text }] }] };
+        if (json) body.system = JSYS;
+        if (thinkOff) body.thinking = { type: 'disabled' };
+        return fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST', signal: opts.signal, referrerPolicy: 'no-referrer',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': ai.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+          body: JSON.stringify(body)
+        });
+      };
+      try {
+        r = await send(quick);
+        if (quick && r.status === 400) r = await send(false);   // si el modelo no acepta apagar el razonamiento
       } catch (e) { if (e && e.name === 'AbortError') throw { code: 'cancelled' }; throw { code: 'network' } }
       try { d = await r.json() } catch (e) {}
       if (r.status === 401 || r.status === 403 || (r.status === 400 && /api.?key/i.test(JSON.stringify(d)))) throw { code: 'bad_key' };
       if (r.status === 429 || r.status === 529) throw { code: 'rate_limited' };
       if (!r.ok) throw { code: 'upstream', message: (d.error && (d.error.message || d.error.type)) || '' };
+      const cand = ((d.candidates || [])[0] || {});
       const out = ai.engine === 'gemini'
-        ? (((d.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('')
+        ? (cand.content || { parts: [] }).parts.filter(p => !p.thought).map(p => p.text || '').join('')
         : (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-      return { text: out, truncated: d.stop_reason === 'max_tokens' };
+      return { text: out, truncated: d.stop_reason === 'max_tokens' || cand.finishReason === 'MAX_TOKENS' };
+    };
+    const parse = t => {
+      try { return parseJSONText(t) } catch (e) {}
+      let x = String(t || '').replace(/```(?:json)?/gi, ''); const a = x.indexOf('{'); if (a >= 0) x = x.slice(a);
+      if (window.JSONRepair) {
+        const b = x.lastIndexOf('}');
+        for (const v of [b > 0 ? x.slice(0, b + 1) : x, x]) {
+          try { let o = JSON.parse(JSONRepair.jsonrepair(v)); if (Array.isArray(o)) o = o.find(z => z && typeof z === 'object' && !Array.isArray(z)); if (o && typeof o === 'object') return o } catch (e) {}
+        }
+      }
+      throw { code: 'invalid_json' };
     };
     const f = (p, o) => call(p, o);
-    f.json = async (p, o) => parseJSONText((await call(p, o)).text);
+    f.json = async (p, o = {}) => {
+      let r = await call(p, o, true);
+      try { if (r.truncated) throw 0; return parse(r.text) } catch (e) {
+        if (o.signal && o.signal.aborted) throw { code: 'cancelled' };
+        window.ATP_LAST_RAW = (r.text || '').slice(0, 4000);
+        r = await call((typeof p === 'string' ? p : JSON.stringify(p)) + '\n\nIMPORTANTE: tu respuesta anterior no fue un JSON válido. Responde SOLO con el objeto JSON completo y válido. Textos cortos.', o, true, true);
+        return parse(r.text);
+      }
+    };
     f.limits = async () => ({ images: { maxCount: 20 } });
     f.isApi = true;
     return f;
@@ -268,6 +296,12 @@
       document.querySelectorAll('[name=atpEng]').forEach(r => r.checked = r.value === ((AI && AI.engine) || 'claude'));
       $('atpKey').value = ''; paintEng(); setTimeout(() => $('atpKey').focus(), 60);
       const inApp = !!(me && CK); $('atpSkip').hidden = !inApp; $('atpState').hidden = !inApp;
+      $('atp').classList.toggle('inapp', inApp);
+      const cur = AI && ENGINES[AI.engine];
+      $('atpCur').hidden = !cur; if (cur) $('atpCurT').textContent = cur.name + ' activo';
+      document.querySelectorAll('.atp-eng label').forEach(l => l.classList.toggle('act', !!(AI && l.querySelector('input').value === AI.engine)));
+      $('atpS3T').textContent = cur ? 'Cambiar motor de IA' : 'Motor de IA';
+      $('atpTest').textContent = inApp ? 'Guardar y probar' : 'Probar y entrar';
       if (inApp) $('atpState').textContent = ($('atpDot').classList.contains('bad') ? '⚠️ ' : '🔒 ') + (syncText || 'Todo guardado y cifrado en tu Drive');
     }
   }
@@ -275,7 +309,7 @@
   const info = (id, t) => { $(id).className = 'atp-msg'; $(id).textContent = t };
   function paintEng() {
     const e = document.querySelector('[name=atpEng]:checked'), eng = ENGINES[e ? e.value : 'claude'];
-    $('atpKey').placeholder = eng.keyHint; $('atpWhere').textContent = 'La sacas en ' + eng.where + '.';
+    $('atpKey').placeholder = (AI ? 'Clave nueva de ' + eng.name + ' (' + eng.keyHint + ')' : eng.keyHint); $('atpWhere').textContent = 'La sacas en ' + eng.where + '.';
   }
   document.addEventListener('change', e => { if (e.target && e.target.name === 'atpEng') paintEng() });
 
@@ -342,7 +376,7 @@
       if (!/ok/i.test(r.text)) throw { code: 'upstream' };
       AI = ai; await saveAI(ai); $('atpKey').value = '';
       $('atpTest').disabled = false;
-      if (me && CK) { sampleFn = makeDirectSample(AI); $('atp').hidden = true; try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado.`) } catch (_) {} } else enter();
+      if (me && CK) { sampleFn = makeDirectSample(AI); paintBtn(); $('atp').hidden = true; try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado.`) } catch (_) {} } else enter();
     } catch (err) {
       $('atpTest').disabled = false;
       bad('atpMsg3', err.code === 'bad_key' ? 'La clave no es válida. Revísala y vuelve a pegarla.'
@@ -352,8 +386,9 @@
     }
   }
 
+  function paintBtn() { const b = $('btnEngine'); if (!b || !AI) return; const l = b.querySelector('.lbltxt'); if (l) l.innerHTML = ENGINES[AI.engine].name + '<span class="act"> activo</span>'; b.setAttribute('aria-label', 'Motor de IA: ' + ENGINES[AI.engine].name + ' activo') }
   async function enter() {
-    sampleFn = makeDirectSample(AI); maxShots = 20;
+    sampleFn = makeDirectSample(AI); maxShots = 20; paintBtn();
     try { aiFix(false); aiStatus(`${ENGINES[AI.engine].name} conectado. Sube tus archivos y toca Armar cotización.`) } catch (_) {}
     const id = 'g_' + SUB;
     let p = profiles.find(x => x.id === id);

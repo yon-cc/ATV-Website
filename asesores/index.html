@@ -9,6 +9,7 @@
 <script src="lib/html2canvas.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/qrcode.min.js"></script>
+<script src="lib/jsonrepair.min.js"></script>
 <style>
 /* Layout: barra superior con acciones, fila de pasos tipo chips, editor en tarjetas (izq) y documento vivo (der). Móvil: pestañas. */
 :root{
@@ -163,14 +164,16 @@ details.sub>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size
 .drop b{color:var(--fg);font-size:14px}
 .ftypes{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:4px}
 .ftypes i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
-.docs{grid-column:1/-1;display:grid;gap:6px}
+.docs{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;width:100%}
 .docs:empty{display:none}
-.doc{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:8px 10px}
+.aiwarn{grid-column:1/-1;margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(240,180,41,.14);border:1px solid rgba(240,180,41,.45);color:inherit;font-size:12.5px;line-height:1.45}
+.doc{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:8px 8px 8px 10px;min-width:0;max-width:100%;box-sizing:border-box}
 .doc .dt{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:800 10px var(--body);color:#fff;flex:none}
 .doc .dt.pdf{background:#d14343}.doc .dt.word{background:#2b5fb4}.doc .dt.excel{background:#1e8a52}.doc .dt.txt{background:#66748f}
 .doc .dn{flex:1;min-width:0}.doc .dn b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.doc .dn small{color:var(--muted);font-size:11.5px}
-.doc button{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:50%}
-.doc button:hover{background:var(--line)}
+.doc button{flex:none;border:0;background:var(--line);color:var(--ink,#0f1f3d);font-size:18px;line-height:1;cursor:pointer;width:32px;height:32px;border-radius:50%;display:grid;place-items:center}
+.doc .dt.ppt{background:#c4522b}.doc .dt.odf{background:#2a8fb4}.doc .dt.doc{background:#2b5fb4}
+.doc button:hover{background:#d14343;color:#fff}
 .shots{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
 .shot{position:relative;width:68px;height:68px;border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
 .shot img{width:100%;height:100%;object-fit:cover}
@@ -915,6 +918,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
       <label class="f full">Indicaciones para Claude
         <span class="bubble"><textarea id="i_instr" data-k="research.instr" rows="3" placeholder="Ej.: Cliente Laura Pérez, 2 adultos y 1 niño de 8 años. Precios en pesos. Es luna de miel. Reserva con 30 %."></textarea></span></label>
       <div class="ai-actions"><button class="pill btn" id="btnAi"><span data-ico="spark"></span>Armar cotización</button><button class="pill btn ghost" id="btnAiStop" hidden>Detener</button><button class="pill btn ghost" id="btnAiFix" hidden>Volver a intentar</button></div>
+      <p class="aiwarn">⚠️ <b>Revisa siempre</b> el itinerario de vuelos (fechas, <b>año</b>, horas y escalas) y todos los datos antes de enviar la cotización. La IA puede equivocarse.</p>
       <p class="ai-status" id="aiStatus" aria-live="polite">Claude lee todos tus archivos, llena los campos y ubica las fotos del hotel y del destino. Luego ajustas lo que quieras.</p>
       <div class="usage full" id="aiUsage"><div class="u-top"><b>Uso de IA hoy</b><span id="uCount">0 usos</span></div><div class="u-bar"><i id="uBar"></i></div><small id="uNote">Conteo de este perfil en este dispositivo. El consumo real lo ves en la consola de tu motor de IA.</small></div>
       <div id="pend" class="pend" hidden></div>
@@ -995,6 +999,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
         <p class="flst" id="flAiSt" aria-live="polite"></p>
         <input id="i_flai" type="file" accept="image/*,.pdf" multiple hidden>
       </div>
+      <p class="full aiwarn">⚠️ Revisa siempre las fechas y el <b>año</b> de cada tramo contra el itinerario original.</p>
       <div class="full fltools"><span id="flSum"></span><span class="sp"></span><button type="button" class="linkbtn" id="flClear">Borrar todos los tramos</button></div>
       <div class="full rows" id="flights"></div>
       <div class="full fladd"><button class="addbtn" data-ladd="Ida">+ Tramo de ida</button><button class="addbtn" data-ladd="Regreso">+ Tramo de regreso</button><button class="addbtn" data-lrev="1">⇄ Crear regreso desde la ida</button></div>
@@ -2047,6 +2052,13 @@ document.addEventListener("paste",async e=>{const imgs=clipImgs(e);const t=(e.ta
   if(imgs.length){e.preventDefault();addShots(imgs);toast("Imagen agregada al Asistente IA")}});
 editor.addEventListener("input",e=>{const t=e.target;if(t.classList&&t.classList.contains("pbox")){setTimeout(()=>{if(t.querySelector("img")){const im=t.querySelector("img");const src=im.src;t.textContent="";if(src.startsWith("data:image")){fetch(src).then(r=>r.blob()).then(b=>putImage(t.dataset.paste,new File([b],"pegada",{type:b.type})))}else toast("Copia la imagen (no el enlace) y vuelve a pegar")}else if(t.textContent.trim()){t.textContent="";toast("Aquí solo se pegan imágenes")}},30)}},true);
 document.getElementById("shots").addEventListener("click",e=>{const b=e.target.closest("[data-shot]");if(!b)return;const [f]=shots.splice(+b.dataset.shot,1);try{0&&(f._url)}catch(_){}renderShots()});
+function flCheck(){const out=[],fl=state.flights.filter(f=>f.depDate);const t0=new Date();t0.setHours(0,0,0,0);
+  fl.forEach((f,i)=>{const d=new Date(f.depDate+"T12:00");if(d<t0)out.push(`El tramo ${f.fromCode||""}→${f.toCode||""} quedó en una fecha pasada (${f.depDate}). Revisa el año.`);
+    if(i&&fl[i-1].depDate&&f.depDate<fl[i-1].depDate)out.push(`El tramo ${f.fromCode||""}→${f.toCode||""} sale antes que el anterior. Revisa fechas y año.`);
+    if(f.arrDate&&f.arrDate<f.depDate)out.push(`El tramo ${f.fromCode||""}→${f.toCode||""} llega antes de salir. Revisa la fecha de llegada.`)});
+  const t=state.trip;if(fl.length&&t.depart&&Math.abs((new Date(fl[0].depDate)-new Date(t.depart))/864e5)>2)out.push("La fecha de salida del viaje no coincide con el primer vuelo. Revisa.");
+  if(fl.length&&t.return){const last=fl[fl.length-1];if(Math.abs((new Date(last.depDate)-new Date(t.return))/864e5)>2)out.push("La fecha de regreso del viaje no coincide con el último vuelo. Revisa.")}
+  return [...new Set(out)]}
 function showPend(list){const el=document.getElementById("pend");if(!list||!list.length){el.hidden=true;return}el.hidden=false;el.innerHTML=`<b>Revisa antes de enviar</b><ul>${list.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`}
 const aiStatus=(t,err)=>{const el=document.getElementById("aiStatus");el.textContent=t;el.classList.toggle("err",!!err)};
 function buildPrompt(docText){
@@ -2058,6 +2070,7 @@ Reglas:
 - Usa solo datos que estén en el material o en las indicaciones. No inventes precios, horarios, números de vuelo ni nombres de hotel.
 - Si falta un dato importante, déjalo vacío ("" o 0) y escríbelo en "pendientes" como una frase corta para el asesor.
 - Las indicaciones del asesor mandan sobre todo lo demás.
+- AÑOS Y FECHAS (muy importante): si el material trae el año, cópialo EXACTO, nunca lo cambies. Cada tramo de regreso debe ser posterior a la ida, y las fechas de los vuelos deben coincidir con las del viaje ("depart" = fecha del primer despegue, "return" = fecha del último). Si hay dudas con una fecha, agrégalo en "pendientes".
 - Fechas en formato AAAA-MM-DD. Hoy es ${wdTxt(today())} (${today()}). Si una fecha no trae año, usa el año de la PRÓXIMA vez que esa fecha ocurra (nunca una fecha pasada). Si además trae el día de la semana (por ejemplo "lunes 23 de febrero"), elige el primer año futuro en que ese día de la semana y esa fecha coincidan. Revisa que el día de la semana que escribas sea correcto para ese año.
 - Precios como números sin símbolos, puntos ni comas. Moneda "COP" o "USD".
 - "flights": un objeto por cada TRAMO (cada despegue), incluidas las escalas. "type" es "Ida", "Regreso" o "Interno". Horas en formato 24 h HH:MM. "duration" como en el material (ej. "1h 32m").
@@ -2123,7 +2136,7 @@ btnAi.addEventListener("click",async()=>{
   try{let docText="";if(docs.length){aiStatus(`Abriendo ${docs.length} documento(s)…`);const d=await readDocs(Math.max(0,maxShots-sent.length));docText=d.text;sent=sent.concat(d.imgs)}
     aiStatus(`Claude está leyendo ${[sent.length?sent.length+" imagen(es)":"",docs.length?docs.length+" documento(s)":"",(state.research.text||"").trim()?"tus notas":""].filter(Boolean).join(", ")||"tu información"}… puede tardar hasta un minuto.`);
     const opts={signal:aiCtl.signal,cache:false};if(sent.length)opts.images=sent.slice();
-    const r=await sampleFn.json(buildPrompt(docText),opts);const pend=await applyAI(r);futurize();fillInputs();changed();showPend(pend);
+    const r=await sampleFn.json(buildPrompt(docText),opts);const pend=await applyAI(r);futurize();fillInputs();changed();showPend([...flCheck(),...pend,"Revisa siempre el itinerario de vuelos (fechas, año y horas) y todos los datos antes de enviar."]);
     uAdd();aiStatus("Listo. Revisa los campos y ajusta lo que necesites.");if(innerWidth<=920)tP.click();
   }catch(e){if(aiErr(e))return;const c=e&&e.code;if(c==="rate_limited")uLimit();
     const msg={cancelled:"Análisis detenido.",not_granted:"No se dio permiso para usar Claude en esta página.",sampling_disabled:"Claude no está disponible para esta cuenta.",
@@ -2146,13 +2159,14 @@ async function flRead(files){if(!files.length){flBusy=false;return}
   try{let imgs=files.filter(f=>f.type.startsWith("image/")),txt="";const pdfs=files.filter(f=>kindOf(f)==="pdf");
     if(pdfs.length){const keep=docs.splice(0);pdfs.forEach(f=>{f._k="pdf";docs.push(f)});const d=await readDocs(4);txt=d.text;imgs=imgs.concat(d.imgs);docs.splice(0,docs.length,...keep)}
     const prompt=`Hoy es ${wdTxt(today())} (${today()}). Si una fecha del itinerario no trae año, usa la próxima vez que ocurra; si trae día de la semana, el primer año futuro en que coincidan.
+Si el itinerario trae el año, cópialo EXACTO y no lo cambies. Lee con cuidado cada fecha y hora (incluidas llegadas al día siguiente).
 Lee el itinerario de vuelo ${imgs.length?"en las imágenes adjuntas":""} y devuelve SOLO un JSON {"flights":[{"type":"Ida","airlineName":"","number":"","fromCity":"","fromCode":"","depDate":"AAAA-MM-DD","depTime":"HH:MM","toCity":"","toCode":"","arrDate":"AAAA-MM-DD","arrTime":"HH:MM","duration":"1h 32m"}]}. Un objeto por cada tramo (cada despegue), incluidas escalas, en orden. "type": "Ida" para los tramos de ida, "Regreso" para los de vuelta. Horas en formato 24 h. Si falta el año usa ${new Date().getFullYear()} o el siguiente si la fecha ya pasó. No inventes datos: deja vacío lo que no aparezca.${txt?"\n\nTexto del documento:\n"+txt.slice(0,20000):""}`;
     const r=await sampleFn.json(prompt,imgs.length?{images:imgs,cache:false}:{cache:false});
     const lib=airLib(),str=v=>v==null?"":String(v);
     const fl=(Array.isArray(r&&r.flights)?r.flights:[]).filter(f=>f&&(f.fromCode||f.toCode||f.depTime)).map(f=>LEG({type:["Ida","Regreso","Interno"].includes(str(f.type))?str(f.type):"Ida",airlineName:str(f.airlineName),number:str(f.number),fromCity:str(f.fromCity),fromCode:str(f.fromCode).toUpperCase(),depDate:str(f.depDate),depTime:str(f.depTime),toCity:str(f.toCity),toCode:str(f.toCode).toUpperCase(),arrDate:str(f.arrDate),arrTime:str(f.arrTime),duration:str(f.duration),logo:lib[akey(f.airlineName)]||""}));
     if(!fl.length){st.className="flst err";st.textContent="No encontré tramos de vuelo en ese archivo. Prueba con un pantallazo más claro.";return}
     fl.forEach(x=>{x.depTime=to24(x.depTime);x.arrTime=to24(x.arrTime);legAuto(x)});
-    uAdd();state.flights=fl;if(!state.trip.depart&&fl[0]&&fl[0].depDate)state.trip.depart=fl[0].depDate;futurize()&&fillInputs();renderRows();changed();st.className="flst ok";st.textContent=`Listo: ${fl.length} tramo${fl.length>1?"s":""} cargado${fl.length>1?"s":""}. Revisa los datos y pega el logo si falta.`;flQ.splice(0);renderFlQ();document.getElementById("c-flights").scrollIntoView({behavior:"smooth",block:"start"})}
+    uAdd();state.flights=fl;if(!state.trip.depart&&fl[0]&&fl[0].depDate)state.trip.depart=fl[0].depDate;futurize()&&fillInputs();renderRows();changed();const fw=flCheck();st.className="flst "+(fw.length?"err":"ok");st.textContent=`Listo: ${fl.length} tramo${fl.length>1?"s":""} cargado${fl.length>1?"s":""}. `+(fw.length?"⚠️ "+fw.join(" "):"Revisa fechas, año y horas contra el itinerario original.");flQ.splice(0);renderFlQ();document.getElementById("c-flights").scrollIntoView({behavior:"smooth",block:"start"})}
   catch(err){st.className="flst err";if(aiErr(err)){st.textContent="Revisa el mensaje del Asistente IA.";return}const c=err&&err.code;st.textContent=c==="rate_limited"?"Demasiadas solicitudes seguidas. Espera un momento.":c==="not_granted"?"No se dio permiso para usar Claude en esta página.":"No se pudo leer el itinerario. Intenta de nuevo o llénalo a mano."}
   finally{zone.classList.remove("busy");flBusy=false}}
 document.getElementById("btnFlAi").addEventListener("click",e=>{e.preventDefault();document.getElementById("i_flai").click()});
@@ -2561,8 +2575,22 @@ header.top{position:relative}
 .atp-sec{margin:14px 0 0;text-align:center;font-size:12px;color:#66748f}
 .atp-who{display:flex;align-items:center;gap:10px;background:#f6f8fc;border-radius:14px;padding:10px 12px;margin-bottom:14px}.atp-who img{width:38px;height:38px;border-radius:50%}.atp-who b{display:block;font-size:14px}.atp-who small{color:#66748f;font-size:12px}
 .atp-steps i.on{background:#47C0B0}.atp-mail{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#atpPin,#atpPin2{letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPin2::placeholder{letter-spacing:normal;font-size:15px}
-@media print{.atp,}
+.atp section{text-align:center}.atp section .atp-who{text-align:left}
+.atp-eng label{position:relative;flex-direction:column;justify-content:center;text-align:center;gap:6px;padding:16px 10px 14px;transition:border-color .15s,background .15s}
+.atp-eng input{position:absolute;opacity:0;pointer-events:none}
+.atp-eng .eic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:900;font-size:16px;color:#fff}.atp-eng .eic.c{background:#d97757}.atp-eng .eic.g{background:linear-gradient(135deg,#4285f4,#9b72cb)}
+.atp-eng .etx{line-height:1.25}.atp-eng em{display:none;position:static;margin-top:2px;white-space:nowrap;font-style:normal;font-size:10.5px;font-weight:800;color:#0D3063;background:#c9efe9;border-radius:99px;padding:2px 7px}
+.atp-eng label.act em{display:inline-block}
+.atp-eng label:has(input:focus-visible){outline:2px solid #47C0B0;outline-offset:2px}
+.atp-cur{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:6px;background:#e4f6f3;color:#0D3063;border-radius:99px;padding:7px 14px;font-size:13px;margin:4px 0 12px}.atp-cur[hidden]{display:none}.atp-cur i{width:8px;height:8px;border-radius:50%;background:#2fb39f}.atp-cur span{color:#4c6a73}
+.atp.inapp .atp-steps{display:none}
+.atp .atp-state{justify-content:center;text-align:center}.atp .atp-state[hidden]{display:none}.atp-eng{margin-top:6px}
+@media (max-width:420px){.atp-cur span{display:none}.atp-card{padding:24px 18px 20px}}
+#btnEngine,#btnEngine .lbltxt{white-space:nowrap}#btnEngine .lbltxt .act{all:unset;display:inline}
+@media (max-width:1400px){#btnEngine .lbltxt .act{display:none}}
+
+.atp-state{font-size:12.5px;color:#66748f;margin:12px 0 0}#atpPin,#atpPin2{
+letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPin2::placeholder{letter-spacing:normal;font-size:15px}
 </style>
 <div class="atp" id="atp" hidden>
  <div class="atp-card" role="dialog" aria-modal="true" aria-label="Portal de asesores">
@@ -2586,11 +2614,12 @@ header.top{position:relative}
    <button type="button" class="atp-link" id="atpOther">← Usar otra cuenta de Google</button>
   </section>
   <section id="atpS3" hidden>
-   <h2>Motor de IA</h2>
-   <p class="l">Elige el motor que lee tus pantallazos y arma la cotización, y pega la clave de la agencia. Se guarda cifrada con tu PIN.</p>
+   <h2 id="atpS3T">Motor de IA</h2>
+   <p class="atp-cur" id="atpCur" hidden><i></i><b id="atpCurT">Claude activo</b><span>· clave guardada y cifrada con tu PIN</span></p>
+   <p class="l">Elige el motor que lee tus archivos y arma la cotización, y pega la clave. Se guarda cifrada con tu PIN.</p>
    <div class="atp-eng">
-    <label><input type="radio" name="atpEng" value="claude" checked><span>Claude<small>Haiku · recomendado</small></span></label>
-    <label><input type="radio" name="atpEng" value="gemini"><span>Gemini<small>Google</small></span></label>
+    <label><input type="radio" name="atpEng" value="claude" checked><span class="eic c">C</span><span class="etx">Claude<small>Haiku · recomendado</small></span><em>Activo</em></label>
+    <label><input type="radio" name="atpEng" value="gemini"><span class="eic g">G</span><span class="etx">Gemini<small>Google</small></span><em>Activo</em></label>
    </div>
    <input type="password" id="atpKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Clave del motor de IA">
    <p class="hint" id="atpWhere"></p>
