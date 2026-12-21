@@ -203,7 +203,7 @@ details.sub>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size
 .countrysel{display:flex;gap:8px;align-items:center}
 .countrysel img{width:28px;height:28px;border-radius:50%;box-shadow:0 0 0 1px var(--line);flex:none}
 
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:50;max-width:90vw;box-shadow:var(--shadow)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:400;max-width:90vw;box-shadow:var(--shadow)}
 .qrhost{position:absolute;left:-9999px;top:0}
 
 .preview{min-width:0;position:sticky;top:76px;align-self:start}
@@ -883,7 +883,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
 </style>
 
 <header class="top">
-  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.6</small></span></div>
+  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.7</small></span></div>
   <button class="pill user" id="btnUser" title="Cerrar sesión o cambiar de asesor"><span class="uav" id="uav"></span><span class="lbltxt" id="uname"></span></button>
   <button class="pill" id="btnEngine" title="Motor de IA y estado de Drive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="lbltxt">Motor IA</span><i class="atp-dot" id="atpDot" aria-hidden="true"></i></button>
   <button class="pill" id="btnOpen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbltxt">Cotizaciones</span></button>
@@ -1742,7 +1742,7 @@ async function libSave(kind,list){const l=hlib();let n=0;
     const e={id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind,dest,country:kind==="stop"?"":(state.trip.country||""),plan:hDest(),planCountry:state.trip.country||"",savedAt:new Date().toISOString(),data};
     const k=lkey(kind,nm,dest),i=l.findIndex(y=>lkind(y)===kind&&lkey(kind,lname(y),y.dest)===k);if(i>=0){e.id=l[i].id;l[i]=e}else l.unshift(e);n++}
   const K=LK[kind];if(!n){toast(kind==="act"?"Escribe el nombre de la actividad antes de guardarla":"Escribe el nombre del hotel antes de guardarlo");return}
-  const ok=await ST.setAsync(LS_HLIB,l.slice(0,600));renderLibs();toast(ok?(n===1?`Guardado en ${K.title} · ${hDest()}`:`${n} ${K.nouns} guardados en ${K.title}`):"No hay espacio para guardar")}
+  const ok=await ST.setAsync(LS_HLIB,l);renderLibs();toast(ok?(n===1?`Guardado en ${K.title} · ${hDest()}`:`${n} ${K.nouns} guardados en ${K.title}`):"No hay espacio para guardar")}
 const hlSave=list=>libSave("hotel",list);
 function hlAdd(ids,on){let n=0;const have=new Set(state.hotels.map(h=>normTxt(h.name)));
   for(const id of ids){const e=hlib().find(x=>x.id===id);if(!e||have.has(normTxt(e.data.name)))continue;
@@ -2285,45 +2285,46 @@ const pl=(n,uno,varios)=>n+" "+(n===1?uno:varios);
 async function rsGet(k){if(k in CACHE)return CACHE[k];let v;try{v=await IDB.get(k)}catch(e){}if(v===undefined)v=lsGet(k,undefined);return v}
 const rsClone=o=>JSON.parse(JSON.stringify(o));
 const rsNorm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
-async function rsDownload(data,nm){const blob=new Blob([data],{type:"application/json"});
-  /* 1) en Claude: la descarga del artefacto (igual que el PDF) */
+/* ventana de progreso: se ve encima de todo y dice qué está pasando */
+const RP=(()=>{let w=null;const css=`position:fixed;inset:0;z-index:350;background:rgba(6,20,45,.55);display:grid;place-items:center;padding:16px`;
+  function el(){if(w)return w;w=document.createElement("div");w.style.cssText=css;w.setAttribute("role","dialog");w.setAttribute("aria-modal","true");
+    w.innerHTML=`<style>@keyframes rpspin{to{transform:rotate(360deg)}}</style><div style="background:#fff;color:#0f1f3d;border-radius:22px;max-width:420px;width:100%;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
+      <div data-r="sp" style="width:42px;height:42px;margin:0 auto 14px;border-radius:50%;border:4px solid #e3e9f3;border-top-color:#1C468D;animation:rpspin .9s linear infinite"></div>
+      <h3 data-r="t" style="margin:0 0 6px;font-size:18px"></h3><p data-r="m" style="margin:0;color:#5b6b85;font-size:14px;line-height:1.45"></p>
+      <div data-r="bw" style="height:8px;border-radius:999px;background:#e3e9f3;overflow:hidden;margin:16px 0 0"><i data-r="b" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#1C468D,#47C0B0);border-radius:999px;transition:width .3s"></i></div>
+      <div data-r="acts" style="display:flex;gap:8px;justify-content:center;margin-top:18px"></div></div>`;document.body.appendChild(w);return w}
+  const q=k=>el().querySelector(`[data-r="${k}"]`);
+  return{show(t,m,pct){el();q("t").textContent=t;q("m").textContent=m||"";q("sp").style.display="";q("bw").style.display=pct==null?"none":"";if(pct!=null)q("b").style.width=Math.round(pct)+"%";q("acts").innerHTML=""},
+    done(t,m,ok,acts){el();q("t").textContent=(ok?"✅ ":"⚠️ ")+t;q("m").textContent=m||"";q("sp").style.display="none";q("bw").style.display="none";
+      const box=q("acts");box.innerHTML="";(acts||[]).forEach(([lbl,fn,main])=>{const bt=document.createElement("button");bt.type="button";bt.className="pill btn"+(main?"":" ghost");bt.textContent=lbl;bt.onclick=fn;box.appendChild(bt)});
+      const c=document.createElement("button");c.type="button";c.className="pill btn"+((acts||[]).length?" ghost":"");c.textContent="Cerrar";c.onclick=()=>RP.close();box.appendChild(c)},
+    close(){if(w){w.remove();w=null}}}})();
+const rsMB=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+async function rsDownload(blob,nm,resumen){
+  RP.show("Tu archivo está listo",`${resumen} · ${rsMB(blob.size)}. Confirma la descarga en el aviso de Claude que aparece ahora.`);
   let dl=null;try{dl=await (window.claude?.use?window.claude.use("downloads"):Promise.resolve(null))}catch(e){dl=null}
-  if(dl){try{await dl.save({filename:nm,data:blob});return true}catch(e){if(e&&e.code==="declined")return false;console.warn("downloads",e)}}
-  /* 2) en celular o iPad: compartir el archivo */
-  if(matchMedia("(pointer:coarse)").matches){try{const file=new File([blob],nm,{type:"application/json"});if(canShareFile(file)){await navigator.share({files:[file],title:nm,text:"Respaldo del Cotizador AT (ábrelo con Importar todo)"});return true}}catch(e){if(e&&e.name==="AbortError")return false}}
-  /* 3) en el navegador: descarga normal */
-  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){toast("No se pudo descargar aquí");return false}}
-async function exportAll(){
-  toast("Preparando todo tu contenido con las fotos…");
-  try{
-    const portal=!!(me&&me.google);
-    let profs=portal?[me]:profiles.slice();
-    if(!portal){const g=lsGet("at_guest",null);if(!profs.some(p=>p.id==="guest"))profs.push({...(g||{}),id:"guest",name:(g&&g.name)||"Invitado",guest:true})}
-    const asesores=[];let nq=0;
-    for(const p of profs){
-      const raw=(p.id===(me&&me.id)?savedList():await rsGet("at_saved_"+p.id))||[];
-      if(p.guest&&!raw.length)continue;
-      const cots=[];for(const q of raw){if(q&&q.quote)cots.push(await fullQuote(q))}
-      const perfil=rsClone(p);delete perfil.count;delete perfil.google;delete perfil.email;delete perfil.pin;delete perfil.pinHash;
-      let borrador=null;try{const d=p.id===(me&&me.id)?ST.get(LS.draft,null):await rsGet("at_draft_"+p.id);if(d&&typeof d==="object")borrador=await hydrate(rsClone(d))}catch(e){}
-      asesores.push({perfil,cotizaciones:cots,borrador});nq+=cots.length}
-    const hoteles=await hydrate(rsClone((await rsGet(LS_HLIB))||[]));
-    const plantillas=await hydrate(rsClone((await rsGet(LS_TPL))||[]));
-    const aerolineas=lsGet(AIRL,{})||{};
-    const out={app:"cotizador-at",...RS,exportado:new Date().toISOString(),origen:portal?"portal":"cotizador",asesor:me?me.name:"",
-      resumen:{asesores:asesores.length,cotizaciones:nq,hoteles:hoteles.length,plantillas:plantillas.length,aerolineas:Object.keys(aerolineas).length},
-      asesores,hoteles,plantillas,aerolineas,plantillasOcultas:hiddenTpl()};
-    const nm=("Respaldo Cotizador AT "+(me&&me.name?me.name+" ":"")+today()).replace(/[\\/:*?"<>|()]/g,"").replace(/\s+/g," ").trim()+".json";
-    const r=out.resumen;
-    if(await rsDownload(JSON.stringify(out),nm))toast("Exportado: "+[pl(r.cotizaciones,"cotización","cotizaciones"),pl(r.hoteles,"guardado","guardados"),pl(r.aerolineas,"aerolínea","aerolíneas")].join(", "));
-  }catch(e){console.warn(e);toast("No se pudo preparar el respaldo: "+((e&&e.message)||e))}}
+  const again=[["Descargar de nuevo",()=>rsDownload(blob,nm,resumen),true]];
+  if(dl){try{await dl.save({filename:nm,data:blob});
+      RP.done("Respaldo descargado",`Quedó en tu carpeta Descargas como “${nm}”. En Chrome lo ves con Ctrl + J. Ábrelo con “Importar todo” en el otro equipo o en el portal web.`,true);return true}
+    catch(e){const c=e&&e.code;
+      if(c==="declined"){RP.done("Descarga cancelada","No se guardó el archivo. Puedes intentarlo otra vez.",false,again);return false}
+      if(c==="rate_limited"){RP.done("Hay otro aviso de descarga abierto","Cierra o acepta el aviso anterior de Claude y toca “Descargar de nuevo”.",false,again);return false}
+      if(c==="too_large"){RP.done("El archivo es demasiado grande para este equipo",`Pesa ${rsMB(blob.size)}. Ábrelo desde Claude en un computador.`,false);return false}
+      console.warn("downloads",e)}}
+  /* fuera de Claude (archivo abierto en el navegador): descarga normal */
+  let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
+  if(inFrame&&window.claude){RP.done("Claude no abrió el aviso de descarga","Recarga el artefacto (o ábrelo en pantalla completa) y vuelve a tocar Exportar todo. Si sigue igual, ábrelo desde claude.ai en Chrome o Edge.",false,again);return false}
+  if(matchMedia("(pointer:coarse)").matches){try{const file=new File([blob],nm,{type:"application/json"});if(canShareFile(file)){await navigator.share({files:[file],title:nm});RP.done("Respaldo listo","Guárdalo en Archivos o envíalo al otro equipo.",true);return true}}catch(e){if(e&&e.name==="AbortError"){RP.done("Descarga cancelada","",false,again);return false}}}
+  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);
+    RP.done("Respaldo descargado",`Revisa tu carpeta Descargas: “${nm}”. Si no aparece, toca “Descargar de nuevo”.`,true,again);return true}
+  catch(e){RP.done("No se pudo descargar aquí","Este navegador no dejó guardar el archivo. Prueba en Chrome o Edge.",false,again);return false}}
 /* mezcla cotizaciones: por número; si existe, queda la guardada más reciente */
 async function rsMergeQuotes(key,inc){const cur=key===LS.saved?savedList():((await rsGet(key))||[]).slice();let n=0;
   for(let q of inc){if(!q||!q.quote||!q.quote.number)continue;const i=cur.findIndex(x=>x&&x.quote&&x.quote.number===q.quote.number);
     if(i>=0&&String(cur[i].savedAt||"")>=String(q.savedAt||""))continue;
     q=(await dehydrate(rsClone(q)))||q;if(i>=0)cur[i]=q;else cur.push(q);n++}
   cur.sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
-  const l=cur.slice(0,200);if(key===LS.saved)setSaved(l);else await ST.setAsync(key,l);return {n,total:l.length}}
+  const l=cur;if(key===LS.saved)setSaved(l);else await ST.setAsync(key,l);return {n,total:l.length}}
 /* la última cotización abierta (borrador): solo se trae si en este equipo no hay una */
 async function rsDraft(key,d){if(!d||typeof d!=="object")return;try{const cur=key===LS.draft?ST.get(LS.draft,null):await rsGet(key);if(cur)return;await ST.setAsync(key,(await dehydrate(rsClone(d)))||d)}catch(e){}}
 async function rsMergeList(key,inc,kf){const cur=((await rsGet(key))||[]).slice(),have=new Set(cur.map(kf));let n=0;
@@ -2338,13 +2339,13 @@ function rsPick(list){return new Promise(res=>{const mine=rsNorm(me&&me.name),pr
    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="pill btn ghost" data-a="no">Cancelar</button><button type="button" class="pill btn" data-a="ok">Importar</button></div></div>`;
   w.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const sel=b.dataset.a==="ok"?[...w.querySelectorAll("input[data-i]")].filter(x=>x.checked).map(x=>list[+x.dataset.i]):null;w.remove();res(sel)});
   document.body.appendChild(w)})}
-async function importAll(j){
+async function importAll(j,nf){
   const portal=!!(me&&me.google);let nq=0,np=0;
   const asesores=(j.asesores||[]).filter(a=>a&&a.perfil&&Array.isArray(a.cotizaciones));
   if(portal){let sel=asesores.filter(a=>a.cotizaciones.length);
-    if(sel.length>1){sel=await rsPick(sel);if(!sel){toast("Importación cancelada");return}}
-    toast("Importando…");for(const a of sel){nq+=(await rsMergeQuotes(LS.saved,a.cotizaciones)).n;await rsDraft(LS.draft,a.borrador)}}
-  else{toast("Importando…");
+    if(sel.length>1){RP.close();sel=await rsPick(sel);if(!sel){toast("Importación cancelada");return}}
+    RP.show("Importando","Guardando cotizaciones en tu cuenta…");for(const a of sel){nq+=(await rsMergeQuotes(LS.saved,a.cotizaciones)).n;await rsDraft(LS.draft,a.borrador)}}
+  else{RP.show("Importando","Guardando asesores y cotizaciones…");
     for(const a of asesores){const p=a.perfil;let loc=null;
       if(p.guest||p.id==="guest"){loc=me||guestP();if(!me){const g=lsGet("at_guest",{})||{};if(!g.name&&p.name&&p.name!=="Invitado")lsSet("at_guest",{...g,name:p.name,phone:p.phone||g.phone||""})}}
       else{loc=profiles.find(x=>x.id===p.id)||profiles.find(x=>rsNorm(x.name)&&rsNorm(x.name)===rsNorm(p.name));
@@ -2359,14 +2360,78 @@ async function importAll(j){
   const air=lsGet(AIRL,{})||{};let na=0;for(const [k,v] of Object.entries(j.aerolineas||{}))if(v&&!air[k]){air[k]=v;na++}if(na)lsSet(AIRL,air);
   if(Array.isArray(j.plantillasOcultas)&&j.plantillasOcultas.length)lsSet("at_tpl_hidden",[...new Set([...hiddenTpl(),...j.plantillasOcultas])]);
   try{renderSheet()}catch(e){}try{renderLibs()}catch(e){}try{renderPlist()}catch(e){}try{paintUser()}catch(e){}
-  const parts=[pl(nq,"cotización","cotizaciones"),pl(nh+nt,"guardado","guardados"),pl(na,"aerolínea","aerolíneas")];if(np)parts.unshift(pl(np,"asesor","asesores"));
-  toast("Importado: "+parts.join(", "))}
+  const parts=[pl(nq,"cotización","cotizaciones"),...(nf?[pl(nf,"foto","fotos")]:[]),pl(nh+nt,"guardado","guardados"),pl(na,"aerolínea","aerolíneas")];if(np)parts.unshift(pl(np,"asesor","asesores"));
+  RP.done("Importación lista",parts.join(", ")+". Nada de lo que ya tenías se borró.",true)}
+/* v4.7: respaldo por líneas (sin límite de tamaño). Cada foto va UNA sola vez en su propia línea
+   y las cotizaciones la referencian; así no se arma nunca un texto gigante. */
+const rsRefs=(o,set)=>{const w=x=>{if(typeof x==="string"){if(x.startsWith(MREF))set.add(x.slice(3))}else if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==="object")Object.values(x).forEach(w)};w(o);return set};
+const rsTick=()=>new Promise(r=>setTimeout(r,0));
+async function exportAll(){
+  RP.show("Preparando tu respaldo","Revisando cotizaciones, hoteles y aerolíneas…",2);await rsTick();
+  try{
+    const portal=!!(me&&me.google);
+    let profs=portal?[me]:profiles.slice();
+    if(!portal){const g=lsGet("at_guest",null);if(!profs.some(p=>p.id==="guest"))profs.push({...(g||{}),id:"guest",name:(g&&g.name)||"Invitado",guest:true})}
+    const groups=[];
+    for(const p of profs){
+      let raw=((p.id===(me&&me.id)?savedList():await rsGet("at_saved_"+p.id))||[]).filter(q=>q&&q.quote);
+      let draft=null;try{draft=p.id===(me&&me.id)?ST.get(LS.draft,null):await rsGet("at_draft_"+p.id)}catch(e){}
+      if(p.guest&&!raw.length)continue;
+      groups.push({p,raw,draft:draft&&typeof draft==="object"?draft:null})}
+    const hoteles=((await rsGet(LS_HLIB))||[]).slice(),plantillas=((await rsGet(LS_TPL))||[]).slice(),aerolineas=lsGet(AIRL,{})||{};
+    /* fotos que usan las cotizaciones (cada una se guarda una vez) */
+    const refs=new Set();groups.forEach(g=>{rsRefs(g.raw,refs);if(g.draft)rsRefs(g.draft,refs)});rsRefs(hoteles,refs);rsRefs(plantillas,refs);
+    const nq=groups.reduce((a,g)=>a+g.raw.length,0);
+    const resumen={asesores:groups.length,cotizaciones:nq,hoteles:hoteles.length,plantillas:plantillas.length,aerolineas:Object.keys(aerolineas).length,fotos:refs.size};
+    const L=[],line=o=>L.push(JSON.stringify(o)+"\n");
+    line({app:"cotizador-at",tipo:RS.tipo,version:3,formato:"lineas",exportado:new Date().toISOString(),origen:portal?"portal":"cotizador",asesor:me?me.name:"",resumen});
+    let i=0,miss=0;const tot=refs.size;
+    for(const h of refs){let d=MCACHE.get(h);if(!d){try{d=await IDB.get("at_m_"+h)}catch(e){d=null}}
+      if(d)line({t:"foto",h,d});else miss++;
+      i++;if(i%4===0||i===tot){RP.show("Preparando tu respaldo",`Foto ${i} de ${tot} en calidad original`,4+80*i/Math.max(1,tot));await rsTick()}}
+    RP.show("Preparando tu respaldo","Cotizaciones, hoteles y aerolíneas…",86);await rsTick();
+    groups.forEach((g,a)=>{const perfil=rsClone(g.p);["count","google","email","pin","pinHash"].forEach(k=>delete perfil[k]);
+      line({t:"asesor",a,perfil});g.raw.forEach(q=>line({t:"cot",a,q}));if(g.draft)line({t:"borrador",a,q:g.draft})});
+    hoteles.forEach(e=>line({t:"hotel",e}));plantillas.forEach(e=>line({t:"plantilla",e}));
+    Object.entries(aerolineas).forEach(([k,v])=>line({t:"aerolinea",k,v}));
+    line({t:"ocultas",l:hiddenTpl()});line({t:"fin",n:L.length+1});
+    const blob=new Blob(L,{type:"application/json"});L.length=0;
+    const nm=("Respaldo Cotizador AT "+(me&&me.name?me.name+" ":"")+today()).replace(/[\\/:*?"<>|()]/g,"").replace(/\s+/g," ").trim()+".json";
+    let txt=[pl(nq,"cotización","cotizaciones"),pl(resumen.fotos,"foto","fotos"),pl(hoteles.length,"guardado","guardados"),pl(resumen.aerolineas,"aerolínea","aerolíneas")].join(", ");
+    if(miss)txt+=` (${pl(miss,"foto ya no existía","fotos ya no existían")} en este equipo)`;
+    await rsDownload(blob,nm,txt);
+  }catch(e){console.warn(e);RP.done("No se pudo preparar el respaldo",String((e&&e.message)||e),false,[["Intentar de nuevo",()=>exportAll(),true]])}}
+/* lee el archivo por partes, sin cargarlo completo en memoria */
+async function rsReadLines(f,onLine){
+  let pos=0;const CH=4*1048576,dec=new TextDecoder();let buf="";
+  while(pos<f.size){const chunk=await f.slice(pos,pos+CH).arrayBuffer();pos+=CH;buf+=dec.decode(chunk,{stream:pos<f.size});
+    let k;while((k=buf.indexOf("\n"))>=0){const l=buf.slice(0,k);buf=buf.slice(k+1);if(l.trim())await onLine(l,pos/f.size)}}
+  buf+=dec.decode();if(buf.trim())await onLine(buf,1)}
+async function importLines(f){
+  const j={app:"cotizador-at",tipo:RS.tipo,asesores:[],hoteles:[],plantillas:[],aerolineas:{},plantillasOcultas:[]};
+  let nf=0,last=0;
+  await rsReadLines(f,async(l,frac)=>{const o=JSON.parse(l);
+    if(o.t==="foto"){try{await IDB.set("at_m_"+o.h,o.d);MCACHE.set(o.h,o.d)}catch(e){}nf++}
+    else if(o.t==="asesor")j.asesores[o.a]={perfil:o.perfil,cotizaciones:[],borrador:null};
+    else if(o.t==="cot")j.asesores[o.a].cotizaciones.push(o.q);
+    else if(o.t==="borrador")j.asesores[o.a].borrador=o.q;
+    else if(o.t==="hotel")j.hoteles.push(o.e);
+    else if(o.t==="plantilla")j.plantillas.push(o.e);
+    else if(o.t==="aerolinea")j.aerolineas[o.k]=o.v;
+    else if(o.t==="ocultas")j.plantillasOcultas=o.l||[];
+    const now=Date.now();if(now-last>250){last=now;RP.show("Importando",`Leyendo el respaldo… ${pl(nf,"foto","fotos")}`,Math.min(90,frac*90));await rsTick()}});
+  j.asesores=j.asesores.filter(Boolean);
+  await importAll(j,nf)}
+
 async function importFile(f){
-  try{const j=JSON.parse(await f.text());
+  RP.show("Leyendo el archivo",f.name+" · "+rsMB(f.size));await new Promise(r=>setTimeout(r,30));
+  try{const head=await f.slice(0,4096).text();
+    if(/"formato":"lineas"/.test(head.split("\n")[0])){await importLines(f);return}
+    const j=JSON.parse(await f.text());
     if(j&&j.tipo===RS.tipo){await importAll(j);return}
     const inc=Array.isArray(j)?j:j.cotizaciones;if(!Array.isArray(inc))throw 0;
-    const r=await rsMergeQuotes(LS.saved,inc);renderSheet();toast(r.n+" cotizaci"+(r.n===1?"ón importada":"ones importadas"))}
-  catch(err){console.warn(err);toast("Ese archivo no es un respaldo ni una cotización del cotizador")}}
+    const r=await rsMergeQuotes(LS.saved,inc);renderSheet();RP.done("Importación lista",pl(r.n,"cotización importada","cotizaciones importadas"),true)}
+  catch(err){console.warn(err);RP.done("No se pudo importar","Ese archivo no es un respaldo ni una cotización del cotizador.",false)}}
 
 document.getElementById("sheetClose").addEventListener("click",closeSheet);
 sheet.addEventListener("click",e=>{if(e.target===sheet)closeSheet()});
@@ -2455,7 +2520,7 @@ document.getElementById("tplPub").addEventListener("click",async e=>{
 document.getElementById("btnNew").addEventListener("click",()=>{state=norm({...blank(),advisor:state.advisor});shots.length=0;docs.length=0;renderShots();renderDocs();showPend([]);fillInputs();changed();toast("Cotización nueva lista")});
 document.getElementById("btnSave").addEventListener("click",async()=>{
   if(!me)return;const list=savedList();let copy=JSON.parse(JSON.stringify(state));delete copy.advisor;delete copy.research;copy.savedAt=new Date().toISOString();copy=(await dehydrate(copy))||copy;
-  const put=async c=>{const l=list.slice();const i=l.findIndex(q=>q.quote.number===c.quote.number);if(i>=0)l[i]=c;else l.unshift(c);const ok=await ST.setAsync(LS.saved,l.slice(0,200));if(ok&&me.count!==l.length){me.count=Math.min(l.length,200);saveProfiles()}return ok};
+  const put=async c=>{const l=list.slice();const i=l.findIndex(q=>q.quote.number===c.quote.number);if(i>=0)l[i]=c;else l.unshift(c);const ok=await ST.setAsync(LS.saved,l);if(ok&&me.count!==l.length){me.count=l.length;saveProfiles()}return ok};
   if(await put(copy)){refreshLoad();toast("Guardada con todas sus fotos en alta calidad: "+qName(copy))}
   else toast("No se pudo guardar: libera espacio en este aparato (borra cotizaciones viejas) y vuelve a intentar. Tus fotos no se tocaron.")
 });
@@ -2721,6 +2786,6 @@ letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPi
   </section>
  </div>
 </div>
-<script src="config.js"></script>
-<script src="portal.js"></script>
+<script src="config.js?v=20261221"></script>
+<script src="portal.js?v=20261221"></script>
 </body></html>

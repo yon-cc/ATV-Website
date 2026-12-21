@@ -236,8 +236,8 @@
       saveMap(map);
       if (changed) {
         list.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
-        syncing = false; await ST.setAsync(LS.saved, list.slice(0, 200)); syncing = true;
-        if (me) { me.count = Math.min(list.length, 200); saveProfiles() }
+        syncing = false; await ST.setAsync(LS.saved, list); syncing = true;
+        if (me) { me.count = list.length; saveProfiles() }
         try { refreshLoad() } catch (e) {}
       }
       setSync('ok', changed ? `${changed} cotización${changed > 1 ? 'es' : ''} actualizada${changed > 1 ? 's' : ''} desde tus otros equipos` : 'Todo al día con tu Drive');
