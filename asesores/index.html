@@ -885,7 +885,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
 </style>
 
 <header class="top">
-  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.4</small></span></div>
+  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.5</small></span></div>
   <button class="pill user" id="btnUser" title="Cerrar sesión o cambiar de asesor"><span class="uav" id="uav"></span><span class="lbltxt" id="uname"></span></button>
   <button class="pill" id="btnEngine" title="Motor de IA y estado de Drive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="lbltxt">Motor IA</span><i class="atp-dot" id="atpDot" aria-hidden="true"></i></button>
   <button class="pill" id="btnOpen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbltxt">Cotizaciones</span></button>
@@ -1101,8 +1101,8 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
     <div class="sheet-h"><h2 id="sheetTitle">Cotizaciones</h2><button class="xbtn" id="sheetClose" aria-label="Cerrar">×</button></div>
     <label class="ssearch"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sSearch" type="search" placeholder="Buscar por destino, cliente, hotel o número…" autocomplete="off" aria-label="Buscar cotizaciones y plantillas"></label>
     <section><div class="sh2"><b>Mis cotizaciones</b><small>Solo tú las ves · cifradas y sincronizadas con tu Drive</small></div>
-      <div class="sheet-acts"><button class="pill btn" id="sNew">+ Nueva cotización</button><button class="pill btn ghost" id="sDraft">Seguir con la última</button><button class="pill btn ghost" id="sExp">Exportar</button><button class="pill btn ghost" id="sImp">Importar</button><input id="i_imp" type="file" accept=".json,application/json" hidden></div>
-      <p class="hint" style="margin:0 0 10px">Exporta tu historial para pasarlo a otro navegador, computador o celular, o como copia de seguridad.</p>
+      <div class="sheet-acts"><button class="pill btn" id="sNew">+ Nueva cotización</button><button class="pill btn ghost" id="sDraft">Seguir con la última</button><button class="pill btn ghost" id="sExp" title="Exporta todo: cotizaciones, hoteles, actividades, plantillas y logos de aerolíneas">⬇ Exportar todo</button><button class="pill btn ghost" id="sImp" title="Importa un respaldo completo o una cotización">⬆ Importar todo</button><input id="i_imp" type="file" accept=".json,application/json" hidden></div>
+      <p class="hint" style="margin:0 0 10px">Con <b>Exportar todo</b> sale un solo archivo con tus cotizaciones, hoteles, stop over, actividades, plantillas y logos de aerolíneas. Ábrelo con <b>Importar todo</b> en otro equipo o en el portal web: se suma a lo que ya tengas, sin borrar nada.</p>
       <div class="slist" id="myList"></div></section>
     <section><div class="sh2"><b>Plantillas</b><small id="tplSub">Listas para usar, con fotos e itinerario</small></div>
       <div class="slist" id="tplList"></div>
@@ -1127,6 +1127,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
       <div class="homebtns"><button type="button" class="hbtn primary" id="hLogin"><span data-ico="user"></span><b>Ingresar</b><small>Ya tengo perfil</small></button>
         <button type="button" class="hbtn" id="hCreate"><span data-ico="plus"></span><b>Crear perfil</b><small>Soy asesor nuevo</small></button>
         <button type="button" class="hbtn quick" id="hGuest"><span data-ico="spark"></span><div><b>Inicio rápido</b><small>Entrar como invitado, sin perfil ni PIN</small></div></button></div>
+      <p class="note" style="margin:14px 0 0;text-align:center">¿Vienes de otro equipo? <button type="button" class="linkbtn" id="gImpAll" style="font-weight:700">Importar todo</button> · <button type="button" class="linkbtn" id="gExpAll" style="font-weight:700">Exportar todo</button><input id="g_impall" type="file" accept=".json,application/json" hidden></p>
     </div>
     <div id="gatePick" hidden>
       <h2>¿Quién eres?</h2>
@@ -2262,14 +2263,7 @@ function closeSheet(){sheet.hidden=true;delMine=null;delTpl=null}
 document.getElementById("btnOpen").addEventListener("click",()=>openSheet(false));
 document.getElementById("sNew").addEventListener("click",()=>{document.getElementById("btnNew").click();closeSheet()});
 document.getElementById("sDraft").addEventListener("click",closeSheet);
-document.getElementById("sExp").addEventListener("click",async()=>{const raw=savedList();if(!raw.length){toast("No tienes cotizaciones guardadas para exportar");return}
-  toast("Preparando el respaldo con todas las fotos…");const list=[];for(const q of raw)list.push(await fullQuote(q));
-  const data=JSON.stringify({app:"cotizador-at",version:1,asesor:me?me.name:"",exportado:new Date().toISOString(),cotizaciones:list});
-  const nm=("Cotizaciones "+(me?me.name:"")+" "+today()).replace(/[\\/:*?"<>|]/g,"").replace(/\s+/g," ").trim()+".json";
-  const dl=await (window.claude?.use?window.claude.use("downloads"):Promise.resolve(null));
-  if(dl){try{await dl.save({filename:nm,data:new Blob([data],{type:"application/json"})});toast("Historial exportado")}catch(e){if(!e||e.code!=="declined")toast("No se pudo exportar en esta vista")}return}
-  try{const u=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Historial exportado")}catch(e){toast("No se pudo exportar aquí")}});
-
+document.getElementById("sExp").addEventListener("click",()=>exportAll());
 /* Compartir una cotización con otro asesor: archivo con todas las fotos en calidad original */
 async function shareQuote(q){const data=JSON.stringify({app:"cotizador-at",version:1,asesor:me?me.name:"",exportado:new Date().toISOString(),cotizaciones:[q]});
   const nm=("Cotizacion "+qName(q)+" "+(q.quote.number||"")).replace(/[\\/:*?"<>|()]/g,"").replace(/\s+/g," ").trim()+".json";
@@ -2279,12 +2273,95 @@ async function shareQuote(q){const data=JSON.stringify({app:"cotizador-at",versi
   if(dl){try{await dl.save({filename:nm,data:blob});toast("Cotización lista para compartir: el otro asesor la abre con Importar")}catch(e){if(!e||e.code!=="declined")toast("No se pudo descargar en esta vista")}return}
   try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Cotización lista para compartir: el otro asesor la abre con Importar")}catch(e){toast("No se pudo descargar aquí")}}
 document.getElementById("sImp").addEventListener("click",()=>document.getElementById("i_imp").click());
-document.getElementById("i_imp").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{const j=JSON.parse(await f.text());const inc=Array.isArray(j)?j:j.cotizaciones;if(!Array.isArray(inc))throw 0;
-    const l=savedList();let n=0;for(let q of inc){if(!q||!q.quote||!q.quote.number)continue;q=(await dehydrate(q))||q;const i=l.findIndex(x=>x.quote.number===q.quote.number);if(i>=0)l[i]=q;else l.push(q);n++}
-    l.sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
-    setSaved(l.slice(0,200));renderSheet();toast(n+" cotizaci"+(n===1?"ón importada":"ones importadas"))}
-  catch(err){toast("Ese archivo no es una cotización ni un historial del cotizador")}});
+document.getElementById("gImpAll").addEventListener("click",()=>document.getElementById("g_impall").click());
+document.getElementById("gExpAll").addEventListener("click",()=>exportAll());
+document.getElementById("g_impall").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)await importFile(f)});
+document.getElementById("i_imp").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)await importFile(f)});
+
+/* ===== Respaldo completo: pasar TODO a otro equipo o al portal web =====
+   Un solo archivo con: perfiles y cotizaciones de cada asesor (con fotos en calidad original),
+   hoteles / stop over / actividades guardados, plantillas propias y logos de aerolíneas.
+   Al importar se SUMA a lo que ya hay: nunca se borra nada y gana la versión más reciente. */
+const RS={tipo:"respaldo-completo",version:2};
+async function rsGet(k){if(k in CACHE)return CACHE[k];let v;try{v=await IDB.get(k)}catch(e){}if(v===undefined)v=lsGet(k,undefined);return v}
+const rsClone=o=>JSON.parse(JSON.stringify(o));
+const rsNorm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+async function rsDownload(data,nm){const blob=new Blob([data],{type:"application/json"});
+  try{const file=new File([blob],nm,{type:"application/json"});if(isTouch()&&canShareFile(file)){try{await navigator.share({files:[file],title:nm,text:"Respaldo del Cotizador AT (ábrelo con Importar todo)"});return true}catch(e){if(e&&e.name==="AbortError")return false}}}catch(e){}
+  const dl=await (window.claude?.use?window.claude.use("downloads"):Promise.resolve(null));
+  if(dl){try{await dl.save({filename:nm,data:blob});return true}catch(e){if(!e||e.code!=="declined")toast("No se pudo descargar en esta vista");return false}}
+  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return true}catch(e){toast("No se pudo descargar aquí");return false}}
+async function exportAll(){
+  toast("Preparando todo tu contenido con las fotos…");
+  try{
+    const portal=!!(me&&me.google);
+    let profs=portal?[me]:profiles.slice();
+    if(!portal){const g=lsGet("at_guest",null);if(!profs.some(p=>p.id==="guest"))profs.push({...(g||{}),id:"guest",name:(g&&g.name)||"Invitado",guest:true})}
+    const asesores=[];let nq=0;
+    for(const p of profs){
+      const raw=(p.id===(me&&me.id)?savedList():await rsGet("at_saved_"+p.id))||[];
+      if(p.guest&&!raw.length)continue;
+      const cots=[];for(const q of raw){if(q&&q.quote)cots.push(await fullQuote(q))}
+      const perfil=rsClone(p);delete perfil.count;delete perfil.google;delete perfil.email;
+      asesores.push({perfil,cotizaciones:cots});nq+=cots.length}
+    const hoteles=await hydrate(rsClone((await rsGet(LS_HLIB))||[]));
+    const plantillas=await hydrate(rsClone((await rsGet(LS_TPL))||[]));
+    const aerolineas=lsGet(AIRL,{})||{};
+    const out={app:"cotizador-at",...RS,exportado:new Date().toISOString(),origen:portal?"portal":"cotizador",asesor:me?me.name:"",
+      resumen:{asesores:asesores.length,cotizaciones:nq,hoteles:hoteles.length,plantillas:plantillas.length,aerolineas:Object.keys(aerolineas).length},
+      asesores,hoteles,plantillas,aerolineas,plantillasOcultas:hiddenTpl()};
+    const nm=("Respaldo Cotizador AT "+(me&&me.name?me.name+" ":"")+today()).replace(/[\\/:*?"<>|()]/g,"").replace(/\s+/g," ").trim()+".json";
+    const r=out.resumen;
+    if(await rsDownload(JSON.stringify(out),nm))toast(`Exportado: ${r.cotizaciones} cotizaciones, ${r.hoteles} guardados, ${r.aerolineas} aerolíneas`);
+  }catch(e){console.warn(e);toast("No se pudo preparar el respaldo")}}
+/* mezcla cotizaciones: por número; si existe, queda la guardada más reciente */
+async function rsMergeQuotes(key,inc){const cur=key===LS.saved?savedList():((await rsGet(key))||[]).slice();let n=0;
+  for(let q of inc){if(!q||!q.quote||!q.quote.number)continue;const i=cur.findIndex(x=>x&&x.quote&&x.quote.number===q.quote.number);
+    if(i>=0&&String(cur[i].savedAt||"")>=String(q.savedAt||""))continue;
+    q=(await dehydrate(rsClone(q)))||q;if(i>=0)cur[i]=q;else cur.push(q);n++}
+  cur.sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
+  const l=cur.slice(0,200);if(key===LS.saved)setSaved(l);else await ST.setAsync(key,l);return {n,total:l.length}}
+async function rsMergeList(key,inc,kf){const cur=((await rsGet(key))||[]).slice(),have=new Set(cur.map(kf));let n=0;
+  for(let e of inc||[]){if(!e)continue;const k=kf(e);if(have.has(k))continue;e=(await dehydrate(rsClone(e)))||e;cur.push(e);have.add(k);n++}
+  if(n)await ST.setAsync(key,cur);return n}
+/* en el portal web: elegir qué asesores del archivo pasan a esta cuenta de Gmail */
+function rsPick(list){return new Promise(res=>{const mine=rsNorm(me&&me.name),pre=list.map(a=>rsNorm(a.perfil.name)===mine);if(!pre.some(Boolean))pre.fill(true);
+  const w=document.createElement("div");w.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(6,20,45,.55);display:grid;place-items:center;padding:16px";
+  w.innerHTML=`<div style="background:#fff;color:#0f1f3d;border-radius:22px;max-width:420px;width:100%;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.35);font:14px/1.45 inherit">
+   <h3 style="margin:0 0 6px;font-size:19px">¿Qué cotizaciones pasan a tu cuenta?</h3><p style="margin:0 0 14px;color:#5b6b85">Este respaldo trae varios asesores. Marca los que quieres guardar en tu Gmail.</p>
+   ${list.map((a,i)=>`<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #e3e9f3;border-radius:14px;margin-bottom:8px;cursor:pointer"><input type="checkbox" data-i="${i}" ${pre[i]?"checked":""} style="width:18px;height:18px"><span><b>${esc(a.perfil.name||"Sin nombre")}</b><br><small style="color:#5b6b85">${a.cotizaciones.length} cotizaciones</small></span></label>`).join("")}
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="pill btn ghost" data-a="no">Cancelar</button><button type="button" class="pill btn" data-a="ok">Importar</button></div></div>`;
+  w.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const sel=b.dataset.a==="ok"?[...w.querySelectorAll("input[data-i]")].filter(x=>x.checked).map(x=>list[+x.dataset.i]):null;w.remove();res(sel)});
+  document.body.appendChild(w)})}
+async function importAll(j){
+  const portal=!!(me&&me.google);let nq=0,np=0;
+  const asesores=(j.asesores||[]).filter(a=>a&&a.perfil&&Array.isArray(a.cotizaciones));
+  if(portal){let sel=asesores.filter(a=>a.cotizaciones.length);
+    if(sel.length>1){sel=await rsPick(sel);if(!sel){toast("Importación cancelada");return}}
+    toast("Importando…");for(const a of sel)nq+=(await rsMergeQuotes(LS.saved,a.cotizaciones)).n}
+  else{toast("Importando…");
+    for(const a of asesores){const p=a.perfil;let loc=null;
+      if(p.guest||p.id==="guest"){loc=me||guestP();if(!me){const g=lsGet("at_guest",{})||{};if(!g.name&&p.name&&p.name!=="Invitado")lsSet("at_guest",{...g,name:p.name,phone:p.phone||g.phone||""})}}
+      else{loc=profiles.find(x=>x.id===p.id)||profiles.find(x=>rsNorm(x.name)&&rsNorm(x.name)===rsNorm(p.name));
+        if(!loc){loc={...p};delete loc.count;profiles.push(loc);np++}
+        else{for(const k of ["phone","photo","line","lineText"])if(!loc[k]&&p[k])loc[k]=p[k]}}
+      const key=loc.id===(me&&me.id)?LS.saved:"at_saved_"+loc.id;
+      const r=await rsMergeQuotes(key,a.cotizaciones);nq+=r.n;if(!loc.guest)loc.count=r.total}
+    saveProfiles()}
+  const nh=await rsMergeList(LS_HLIB,j.hoteles,e=>e.id||[lkind(e),rsNorm(lname(e)),rsNorm(e.dest)].join("|"));
+  const nt=await rsMergeList(LS_TPL,j.plantillas,t=>t.id||rsNorm(t.name));
+  const air=lsGet(AIRL,{})||{};let na=0;for(const [k,v] of Object.entries(j.aerolineas||{}))if(v&&!air[k]){air[k]=v;na++}if(na)lsSet(AIRL,air);
+  if(Array.isArray(j.plantillasOcultas)&&j.plantillasOcultas.length)lsSet("at_tpl_hidden",[...new Set([...hiddenTpl(),...j.plantillasOcultas])]);
+  try{renderSheet()}catch(e){}try{renderLibs()}catch(e){}try{renderPlist()}catch(e){}try{paintUser()}catch(e){}
+  const parts=[nq+" cotizaci"+(nq===1?"ón":"ones"),nh+" guardados",na+" aerolíneas"];if(np)parts.unshift(np+" asesor"+(np===1?"":"es"));
+  toast("Importado: "+parts.join(", "))}
+async function importFile(f){
+  try{const j=JSON.parse(await f.text());
+    if(j&&j.tipo===RS.tipo){await importAll(j);return}
+    const inc=Array.isArray(j)?j:j.cotizaciones;if(!Array.isArray(inc))throw 0;
+    const r=await rsMergeQuotes(LS.saved,inc);renderSheet();toast(r.n+" cotizaci"+(r.n===1?"ón importada":"ones importadas"))}
+  catch(err){console.warn(err);toast("Ese archivo no es un respaldo ni una cotización del cotizador")}}
+
 document.getElementById("sheetClose").addEventListener("click",closeSheet);
 sheet.addEventListener("click",e=>{if(e.target===sheet)closeSheet()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeSheet()});
