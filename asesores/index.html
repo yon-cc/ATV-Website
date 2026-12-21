@@ -7,8 +7,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
-<script src="lib/html2canvas.min.js"></script>
-<script src="lib/jspdf.umd.min.js"></script>
 <script src="lib/qrcode.min.js"></script>
 <script src="lib/jsonrepair.min.js"></script>
 <style>
@@ -885,7 +883,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
 </style>
 
 <header class="top">
-  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.5</small></span></div>
+  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.6</small></span></div>
   <button class="pill user" id="btnUser" title="Cerrar sesión o cambiar de asesor"><span class="uav" id="uav"></span><span class="lbltxt" id="uname"></span></button>
   <button class="pill" id="btnEngine" title="Motor de IA y estado de Drive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="lbltxt">Motor IA</span><i class="atp-dot" id="atpDot" aria-hidden="true"></i></button>
   <button class="pill" id="btnOpen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbltxt">Cotizaciones</span></button>
@@ -2283,14 +2281,18 @@ document.getElementById("i_imp").addEventListener("change",async e=>{const f=e.t
    hoteles / stop over / actividades guardados, plantillas propias y logos de aerolíneas.
    Al importar se SUMA a lo que ya hay: nunca se borra nada y gana la versión más reciente. */
 const RS={tipo:"respaldo-completo",version:2};
+const pl=(n,uno,varios)=>n+" "+(n===1?uno:varios);
 async function rsGet(k){if(k in CACHE)return CACHE[k];let v;try{v=await IDB.get(k)}catch(e){}if(v===undefined)v=lsGet(k,undefined);return v}
 const rsClone=o=>JSON.parse(JSON.stringify(o));
 const rsNorm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 async function rsDownload(data,nm){const blob=new Blob([data],{type:"application/json"});
-  try{const file=new File([blob],nm,{type:"application/json"});if(isTouch()&&canShareFile(file)){try{await navigator.share({files:[file],title:nm,text:"Respaldo del Cotizador AT (ábrelo con Importar todo)"});return true}catch(e){if(e&&e.name==="AbortError")return false}}}catch(e){}
-  const dl=await (window.claude?.use?window.claude.use("downloads"):Promise.resolve(null));
-  if(dl){try{await dl.save({filename:nm,data:blob});return true}catch(e){if(!e||e.code!=="declined")toast("No se pudo descargar en esta vista");return false}}
-  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);return true}catch(e){toast("No se pudo descargar aquí");return false}}
+  /* 1) en Claude: la descarga del artefacto (igual que el PDF) */
+  let dl=null;try{dl=await (window.claude?.use?window.claude.use("downloads"):Promise.resolve(null))}catch(e){dl=null}
+  if(dl){try{await dl.save({filename:nm,data:blob});return true}catch(e){if(e&&e.code==="declined")return false;console.warn("downloads",e)}}
+  /* 2) en celular o iPad: compartir el archivo */
+  if(matchMedia("(pointer:coarse)").matches){try{const file=new File([blob],nm,{type:"application/json"});if(canShareFile(file)){await navigator.share({files:[file],title:nm,text:"Respaldo del Cotizador AT (ábrelo con Importar todo)"});return true}}catch(e){if(e&&e.name==="AbortError")return false}}
+  /* 3) en el navegador: descarga normal */
+  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}catch(e){toast("No se pudo descargar aquí");return false}}
 async function exportAll(){
   toast("Preparando todo tu contenido con las fotos…");
   try{
@@ -2302,8 +2304,9 @@ async function exportAll(){
       const raw=(p.id===(me&&me.id)?savedList():await rsGet("at_saved_"+p.id))||[];
       if(p.guest&&!raw.length)continue;
       const cots=[];for(const q of raw){if(q&&q.quote)cots.push(await fullQuote(q))}
-      const perfil=rsClone(p);delete perfil.count;delete perfil.google;delete perfil.email;
-      asesores.push({perfil,cotizaciones:cots});nq+=cots.length}
+      const perfil=rsClone(p);delete perfil.count;delete perfil.google;delete perfil.email;delete perfil.pin;delete perfil.pinHash;
+      let borrador=null;try{const d=p.id===(me&&me.id)?ST.get(LS.draft,null):await rsGet("at_draft_"+p.id);if(d&&typeof d==="object")borrador=await hydrate(rsClone(d))}catch(e){}
+      asesores.push({perfil,cotizaciones:cots,borrador});nq+=cots.length}
     const hoteles=await hydrate(rsClone((await rsGet(LS_HLIB))||[]));
     const plantillas=await hydrate(rsClone((await rsGet(LS_TPL))||[]));
     const aerolineas=lsGet(AIRL,{})||{};
@@ -2312,8 +2315,8 @@ async function exportAll(){
       asesores,hoteles,plantillas,aerolineas,plantillasOcultas:hiddenTpl()};
     const nm=("Respaldo Cotizador AT "+(me&&me.name?me.name+" ":"")+today()).replace(/[\\/:*?"<>|()]/g,"").replace(/\s+/g," ").trim()+".json";
     const r=out.resumen;
-    if(await rsDownload(JSON.stringify(out),nm))toast(`Exportado: ${r.cotizaciones} cotizaciones, ${r.hoteles} guardados, ${r.aerolineas} aerolíneas`);
-  }catch(e){console.warn(e);toast("No se pudo preparar el respaldo")}}
+    if(await rsDownload(JSON.stringify(out),nm))toast("Exportado: "+[pl(r.cotizaciones,"cotización","cotizaciones"),pl(r.hoteles,"guardado","guardados"),pl(r.aerolineas,"aerolínea","aerolíneas")].join(", "));
+  }catch(e){console.warn(e);toast("No se pudo preparar el respaldo: "+((e&&e.message)||e))}}
 /* mezcla cotizaciones: por número; si existe, queda la guardada más reciente */
 async function rsMergeQuotes(key,inc){const cur=key===LS.saved?savedList():((await rsGet(key))||[]).slice();let n=0;
   for(let q of inc){if(!q||!q.quote||!q.quote.number)continue;const i=cur.findIndex(x=>x&&x.quote&&x.quote.number===q.quote.number);
@@ -2321,6 +2324,8 @@ async function rsMergeQuotes(key,inc){const cur=key===LS.saved?savedList():((awa
     q=(await dehydrate(rsClone(q)))||q;if(i>=0)cur[i]=q;else cur.push(q);n++}
   cur.sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
   const l=cur.slice(0,200);if(key===LS.saved)setSaved(l);else await ST.setAsync(key,l);return {n,total:l.length}}
+/* la última cotización abierta (borrador): solo se trae si en este equipo no hay una */
+async function rsDraft(key,d){if(!d||typeof d!=="object")return;try{const cur=key===LS.draft?ST.get(LS.draft,null):await rsGet(key);if(cur)return;await ST.setAsync(key,(await dehydrate(rsClone(d)))||d)}catch(e){}}
 async function rsMergeList(key,inc,kf){const cur=((await rsGet(key))||[]).slice(),have=new Set(cur.map(kf));let n=0;
   for(let e of inc||[]){if(!e)continue;const k=kf(e);if(have.has(k))continue;e=(await dehydrate(rsClone(e)))||e;cur.push(e);have.add(k);n++}
   if(n)await ST.setAsync(key,cur);return n}
@@ -2338,22 +2343,23 @@ async function importAll(j){
   const asesores=(j.asesores||[]).filter(a=>a&&a.perfil&&Array.isArray(a.cotizaciones));
   if(portal){let sel=asesores.filter(a=>a.cotizaciones.length);
     if(sel.length>1){sel=await rsPick(sel);if(!sel){toast("Importación cancelada");return}}
-    toast("Importando…");for(const a of sel)nq+=(await rsMergeQuotes(LS.saved,a.cotizaciones)).n}
+    toast("Importando…");for(const a of sel){nq+=(await rsMergeQuotes(LS.saved,a.cotizaciones)).n;await rsDraft(LS.draft,a.borrador)}}
   else{toast("Importando…");
     for(const a of asesores){const p=a.perfil;let loc=null;
       if(p.guest||p.id==="guest"){loc=me||guestP();if(!me){const g=lsGet("at_guest",{})||{};if(!g.name&&p.name&&p.name!=="Invitado")lsSet("at_guest",{...g,name:p.name,phone:p.phone||g.phone||""})}}
       else{loc=profiles.find(x=>x.id===p.id)||profiles.find(x=>rsNorm(x.name)&&rsNorm(x.name)===rsNorm(p.name));
-        if(!loc){loc={...p};delete loc.count;profiles.push(loc);np++}
+        if(!loc){loc={...p,pin:""};delete loc.count;delete loc.pinHash;profiles.push(loc);np++}
         else{for(const k of ["phone","photo","line","lineText"])if(!loc[k]&&p[k])loc[k]=p[k]}}
       const key=loc.id===(me&&me.id)?LS.saved:"at_saved_"+loc.id;
-      const r=await rsMergeQuotes(key,a.cotizaciones);nq+=r.n;if(!loc.guest)loc.count=r.total}
+      const r=await rsMergeQuotes(key,a.cotizaciones);nq+=r.n;if(!loc.guest)loc.count=r.total;
+      await rsDraft(loc.id===(me&&me.id)?LS.draft:"at_draft_"+loc.id,a.borrador)}
     saveProfiles()}
   const nh=await rsMergeList(LS_HLIB,j.hoteles,e=>e.id||[lkind(e),rsNorm(lname(e)),rsNorm(e.dest)].join("|"));
   const nt=await rsMergeList(LS_TPL,j.plantillas,t=>t.id||rsNorm(t.name));
   const air=lsGet(AIRL,{})||{};let na=0;for(const [k,v] of Object.entries(j.aerolineas||{}))if(v&&!air[k]){air[k]=v;na++}if(na)lsSet(AIRL,air);
   if(Array.isArray(j.plantillasOcultas)&&j.plantillasOcultas.length)lsSet("at_tpl_hidden",[...new Set([...hiddenTpl(),...j.plantillasOcultas])]);
   try{renderSheet()}catch(e){}try{renderLibs()}catch(e){}try{renderPlist()}catch(e){}try{paintUser()}catch(e){}
-  const parts=[nq+" cotizaci"+(nq===1?"ón":"ones"),nh+" guardados",na+" aerolíneas"];if(np)parts.unshift(np+" asesor"+(np===1?"":"es"));
+  const parts=[pl(nq,"cotización","cotizaciones"),pl(nh+nt,"guardado","guardados"),pl(na,"aerolínea","aerolíneas")];if(np)parts.unshift(pl(np,"asesor","asesores"));
   toast("Importado: "+parts.join(", "))}
 async function importFile(f){
   try{const j=JSON.parse(await f.text());
@@ -2512,7 +2518,13 @@ async function busy(btn,fn){const h=btn.innerHTML;btn.disabled=true;btn.classLis
 /* ===== Exportación en una sola hoja continua (PDF y JPG) =====
    Todo el documento sale en una única página larga, sin cortes ni hojas a medias.
    Se dibuja por franjas en alta resolución para no superar el límite de memoria de los celulares. */
-async function renderLong(sc){
+/* v4.6: las librerías del PDF se cargan solo cuando hacen falta (la app abre más rápido) */
+const XLIB={h2c:"lib/html2canvas.min.js",pdf:"lib/jspdf.umd.min.js"},XLP={};
+function xlib(k){if(k==="h2c"&&window.html2canvas)return Promise.resolve();if(k==="pdf"&&window.jspdf)return Promise.resolve();
+  return XLP[k]||(XLP[k]=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=XLIB[k];sc.async=true;sc.onload=()=>res();sc.onerror=()=>{delete XLP[k];sc.remove();rej(new Error("No se pudo cargar "+k))};document.head.appendChild(sc)}))}
+const pdfLibs=()=>Promise.all([xlib("h2c"),xlib("pdf")]);
+addEventListener("load",()=>{const go=()=>pdfLibs().catch(()=>{});("requestIdleCallback" in window)?requestIdleCallback(go,{timeout:6000}):setTimeout(go,2500)});
+async function renderLong(sc){await xlib("h2c");
   flushDoc();const doc=document.getElementById("doc");await document.fonts.ready;
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const base=doc.getBoundingClientRect(),W=794,H=Math.ceil(doc.offsetHeight);
@@ -2529,7 +2541,7 @@ async function renderLong(sc){
 const thumbOf=(slices,W,H)=>{const tw=420,t=document.createElement("canvas");t.width=tw;t.height=Math.round(tw*H/W);const g=t.getContext("2d");g.imageSmoothingQuality="high";
   const k=tw/W;slices.forEach(s=>g.drawImage(s.c,0,Math.round(s.y*k),tw,Math.ceil(s.h*k)));return t.toDataURL("image/jpeg",.82)};
 document.getElementById("btnPdf").addEventListener("click",e=>busy(e.currentTarget,async()=>{
-  const {W,H,links,slices}=await renderLong(isTouch()?2.5:3);const {jsPDF}=window.jspdf,w=210,k=w/W,h=H*k;
+  const {W,H,links,slices}=await renderLong(isTouch()?2.5:3);await xlib("pdf");const {jsPDF}=window.jspdf,w=210,k=w/W,h=H*k;
   const pdf=new jsPDF({unit:"mm",format:[w,h],orientation:h>w?"portrait":"landscape",compress:true});
   slices.forEach(s=>pdf.addImage(s.c.toDataURL("image/jpeg",.95),"JPEG",0,s.y*k,w,s.h*k,undefined,"SLOW"));
   links.forEach(l=>pdf.link(l.x*k,l.y*k,l.w*k,l.h*k,{url:l.url}));
