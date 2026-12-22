@@ -82,7 +82,23 @@ main>section{animation:pg .6s var(--ease)}
 .nav a[aria-current=page]{opacity:1;background:rgba(255,255,255,.16)}
 .top .btn{min-height:46px;padding:0 20px}
 .menu{display:none;background:rgba(255,255,255,.14);border:0;color:#fff;width:46px;height:46px;border-radius:50%;cursor:pointer}
-@media(max-width:1160px){.top{border-radius:26px}.nav{display:none;flex-direction:column;padding:0 10px 14px;order:9;width:100%}.top.open{background:rgba(9,32,70,.96)}.top.open .nav{display:flex}.top .in{flex-wrap:wrap}.nav a{padding:14px}.menu{display:grid;place-items:center}}
+@media(max-width:1160px){.top{border-radius:26px}.menu{display:grid;place-items:center}
+ /* menú del celular: el encabezado no se mueve; las secciones bajan en un panel aparte */
+ .top .in{flex-wrap:nowrap}
+ .nav{display:flex;flex-direction:column;gap:2px;position:absolute;top:calc(100% + 8px);left:0;right:0;padding:8px;border-radius:24px;
+  background:linear-gradient(180deg,#0d2a5c,#0a2150);
+  box-shadow:0 24px 50px -18px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.12);
+  max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain;
+  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.98);transform-origin:top center;
+  transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s linear .22s}
+ .top.open .nav{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .2s ease,transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s}
+ .nav a{padding:14px 16px;font-size:16px;opacity:.9}
+ .nav a.on,.nav a[aria-current]{opacity:1}
+ .top.open{background:rgba(9,32,70,.9);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 10px 30px -12px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12)}
+ .menu svg path{transform-box:fill-box;transform-origin:center;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+ .top.open .menu .l1{transform:translateY(4px) rotate(45deg)}
+ .top.open .menu .l2{transform:translateY(-4px) rotate(-45deg)}}
+@media(max-width:1160px) and (prefers-reduced-motion:reduce){.nav,.top.open .nav,.menu svg path{transition:none!important}}
 @media(max-width:480px){.top .btn{display:none}.logo img.w{height:24px}}
 </style>
 
@@ -131,7 +147,7 @@ main>section{animation:pg .6s var(--ease)}
   <a class="logo" href="#inicio" aria-label="Asesorías Turísticas, inicio"><img class="i" src="img/iso-blanco.png" alt=""><img class="w" src="img/logo-blanco.png" alt="Asesorías Turísticas, viaja por el mundo"></a>
   <nav class="nav" id="nav"><a href="#inicio">Inicio</a><a href="#destinos">Destinos</a><a href="#asesores">Asesores</a><a href="#bodas">Bodas</a><a href="#videos">Videos</a><a href="#opiniones">Opiniones</a><a href="#contacto">Contacto</a><a class="nav-team" href="asesores/" title="Portal de asesores">Equipo AT</a></nav>
   <a class="btn w" href="#cotizar">Cotizar</a>
-  <button class="menu" id="menu" aria-label="Abrir menú" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg></button>
+  <button class="menu" id="menu" aria-label="Abrir menú" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="l1" d="M4 8h16"/><path class="l2" d="M4 16h16"/></svg></button>
  </div>
 </header>
 
@@ -925,7 +941,11 @@ const ROUTES=['inicio','destinos','asesores','bodas','videos','opiniones','conta
 let page='';
 const onS=()=>top.classList.toggle('s',scrollY>40||top.classList.contains('open'));
 addEventListener('scroll',onS,{passive:true});
-menu.onclick=()=>{const o=top.classList.toggle('open');menu.setAttribute('aria-expanded',o);onS()};
+menu.onclick=()=>{const o=top.classList.toggle('open');menu.setAttribute('aria-expanded',o);menu.setAttribute('aria-label',o?'Cerrar menú':'Abrir menú');onS()};
+const closeNav=()=>{if(!top.classList.contains('open'))return;top.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Abrir menú');onS()};
+$('#nav').addEventListener('click',e=>{if(e.target.closest('a'))closeNav()});
+document.addEventListener('click',e=>{if(!top.contains(e.target))closeNav()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeNav()});
 function route(){
  let h=location.hash.slice(1);
  if(h==='mapa'){if(page!=='inicio')show('inicio');requestAnimationFrame(()=>$('#mapa').scrollIntoView());return}
