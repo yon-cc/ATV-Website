@@ -8,6 +8,7 @@
    'Actualizar videos de YouTube' → Run workflow.
    ===================================================================== */
 window.AT_VIDEOS = [
+  { link: 'https://www.youtube.com/shorts/vG7Nrg1Gcpo', titulo: 'Día 5 en Perú | ¡Llegamos a Lima!' },
   { link: 'https://www.youtube.com/shorts/yNXuG5VHEFo', titulo: '¡Hoy vas a conocer a tu prima de verdad' },
   { link: 'https://www.youtube.com/shorts/Wb-JlCcbrpI', titulo: 'Moon Palace The Grand Punta Cana: 19 restaurantes TODO INCLUIDO' },
   { link: 'https://www.youtube.com/shorts/j8DgVAUJb4E', titulo: 'Oh Spa en Moon Palace The Grand Punta Cana | Recorrido por el spa del hotel' },
@@ -66,6 +67,5 @@ window.AT_VIDEOS = [
   { link: 'https://www.youtube.com/shorts/quO4e56NWW0', titulo: '¿Vas para México y quieres hacerlo BIEN desde el primer día?' },
   { link: 'https://www.youtube.com/shorts/XTbTiTJUuak', titulo: '¿Planeando vacaciones en Punta Cana pero no sabes en qué hotel quedarte?' },
   { link: 'https://www.youtube.com/shorts/t6gnqOQkOIg', titulo: 'Ayyy diosss… ese momento en el que se te olvida algo' },
-  { link: 'https://www.youtube.com/shorts/ML1MSJmY4C0', titulo: 'Burro peleó con su esposa la Dragona… pero encontró la solución en asesorías turísticas' },
-  { link: 'https://www.youtube.com/shorts/r1Vi_XdzcmQ', titulo: 'Descubre la magia de hospedarte en Meliá Orlando Celebration' }
+  { link: 'https://www.youtube.com/shorts/ML1MSJmY4C0', titulo: 'Burro peleó con su esposa la Dragona… pero encontró la solución en asesorías turísticas' }
 ];
