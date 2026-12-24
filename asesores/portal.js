@@ -189,49 +189,147 @@
   const verKey = () => 'atp_v_' + SUB;
   async function driveVerifier() { try { const f = await listByProp('atKey'); return f[0] || null } catch (e) { return null } }
 
-  /* sincronizar cotizaciones */
-  const syncKey = () => 'atp_sync_' + SUB;
-  const syncMap = () => { try { return JSON.parse(LX.get(syncKey()) || '{}') } catch (e) { return {} } };
-  const saveMap = m => LX.set(syncKey(), JSON.stringify(m));
-  let syncT = 0, syncing = false, pullT = 0, autoOn = false;
-  const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(syncNow, 2000) };
+  /* ===== Sincronización con Google Drive (v4.8) =====
+     • Cada foto se sube UNA vez, cifrada, en su propio archivo (sin límite de 5 MB: subida reanudable).
+     • Cada cotización se sube cifrada y liviana (con referencias a sus fotos).
+     • La biblioteca (hoteles, stop over, actividades, plantillas y logos de aerolíneas) va en su propio archivo.
+     • Si algo falla, no se detiene todo: sigue con lo demás y lo reintenta solo. */
+  const syncKey = () => 'atp_sync_' + SUB, phKey = () => 'atp_ph_' + SUB, libKey = () => 'atp_lib_' + SUB;
+  const jget = k => { try { return JSON.parse(LX.get(k) || '{}') } catch (e) { return {} } };
+  const syncMap = () => jget(syncKey()), saveMap = m => LX.set(syncKey(), JSON.stringify(m));
+  const phMap = () => jget(phKey()), savePh = m => LX.set(phKey(), JSON.stringify(m));
+  let syncT = 0, syncing = false, pullT = 0, autoOn = false, needToken = false, pending = 0;
+  const scheduleSync = (ms = 1500) => { clearTimeout(syncT); syncT = setTimeout(syncNow, ms) };
+  const tokenOk = () => G.token && Date.now() < G.exp;
+  const refsOf = (o, set = new Set()) => { const w = x => { if (typeof x === 'string') { if (x.startsWith(MREF)) set.add(x.slice(3)) } else if (Array.isArray(x)) x.forEach(w); else if (x && typeof x === 'object') Object.values(x).forEach(w) }; w(o); return set };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  async function bigUpload(name, blob, existingId, props) {
+    if (blob.size < 4 * 1048576) return upload(name, blob, existingId, props);
+    const meta = existingId ? { name } : { name, parents: [await folderId()], appProperties: props || {} };
+    const init = await gfetch(existingId ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=resumable&fields=id,modifiedTime` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,modifiedTime',
+      { method: existingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) });
+    if (init.status === 404 && existingId) return bigUpload(name, blob, null, props);
+    const loc = init.ok && init.headers.get('Location'); if (!loc) throw { code: 'drive', status: init.status };
+    const r = await fetch(loc, { method: 'PUT', body: blob });
+    if (!r.ok) throw { code: 'drive', status: r.status };
+    return r.json();
+  }
+  async function listAll(prop) {
+    const fid = await folderId(), out = []; let pt = '';
+    const q = encodeURIComponent(`'${fid}' in parents and trashed=false and appProperties has { key='${prop}' and value='1' }`);
+    do {
+      const r = await (await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,modifiedTime,appProperties)&pageSize=1000${pt ? '&pageToken=' + encodeURIComponent(pt) : ''}`)).json();
+      if (r.error) throw { code: 'drive', status: r.error.code };
+      out.push(...(r.files || [])); pt = r.nextPageToken || '';
+    } while (pt);
+    return out;
+  }
+  /* sube las fotos que falten en Drive */
+  const phBusy = new Map();
+  async function pushPhoto(h, ph) {
+    if (ph[h]) return true;
+    if (phBusy.has(h)) return phBusy.get(h);
+    const p = (async () => {
+      let d = MCACHE.get(h); if (!d) { try { d = await IDB.get('at_m_' + h) } catch (e) { d = null } }
+      if (!d) return true;                               // no existe en este equipo
+      const f = await bigUpload(`foto-${h}.atenc`, await encBlob(d), null, { atPhoto: '1', h }); ph[h] = f.id; savePh(ph); return true;
+    })().catch(e => { if (e && (e.status === 401 || e.status === 403)) throw e; return false }).finally(() => phBusy.delete(h));
+    phBusy.set(h, p); return p;
+  }
+  /* sube las fotos que falten en Drive; devuelve cuántas fallaron */
+  async function pushPhotos(hs, ph) { let fails = 0; for (const h of hs) if (!(await pushPhoto(h, ph))) fails++; return fails }
+  /* biblioteca: hoteles, stop over, actividades, plantillas y logos de aerolíneas */
+  const libData = () => ({ v: 1, hoteles: ST.get(LS_HLIB, []) || [], plantillas: ST.get(LS_TPL, []) || [], aerolineas: lsGet(AIRL, {}) || {}, ocultas: hiddenTpl() });
+  const libSig = l => mHash(JSON.stringify([l.hoteles, l.plantillas, Object.keys(l.aerolineas).sort(), Object.values(l.aerolineas).map(v => String(v).length), l.ocultas]));
   async function syncNow() {
-    if (syncing || !CK || !me || !me.google || !G.token) return; syncing = true; setSync('busy', 'Guardando en tu Drive…');
+    if (syncing || !CK || !me || !me.google) return;
+    if (!tokenOk()) { needToken = true; return setSync('bad', 'Toca aquí para reconectar tu Drive y seguir guardando') }
+    syncing = true; needToken = false;
+    let fails = 0, done = 0;
     try {
-      const map = syncMap();
-      for (const q of savedList()) {
-        const num = q.quote && q.quote.number; if (!num) continue;
-        const stamp = q.savedAt || '';
-        if (map[num] && map[num].s === stamp) continue;
-        const f = await upload(`${num.replace(/[^\w-]/g, '')}.atenc`, await encBlob(await fullQuote(q)), map[num] && map[num].id, { atQuote: '1' });
-        map[num] = { id: f.id, s: stamp, m: f.modifiedTime }; saveMap(map);
+      const map = syncMap(), ph = phMap();
+      for (const [n, v] of Object.entries(map)) if (v && v.del && v.id && !v.gone) {
+        try { const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${v.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (r.ok || r.status === 404) { v.gone = 1; saveMap(map) } } catch (e) {}
       }
-      setSync('ok', 'Todo guardado y cifrado en tu Drive');
-    } catch (e) { setSync('bad', 'No se pudo guardar en Drive. Tus cotizaciones siguen cifradas en este equipo.') }
+      const list = savedList().filter(q => q && q.quote && q.quote.number);
+      list.forEach(q => { const e = map[q.quote.number]; if (e && e.del) { delete map[q.quote.number] } });
+      const todo = list.filter(q => !(map[q.quote.number] && map[q.quote.number].s === (q.savedAt || '') && map[q.quote.number].f === 2));
+      pending = todo.length;
+      const one = async q0 => {
+        const num = q0.quote.number;
+        try {
+          const q = (await dehydrate(clone(q0))) || q0;     // liviana: solo referencias a las fotos
+          if (await pushPhotos(refsOf(q), ph)) { fails++; return }   // no se sube la cotización sin sus fotos
+          const f = await bigUpload(`${num.replace(/[^\w-]/g, '')}.atenc`, await encBlob(q), map[num] && map[num].id, { atQuote: '1', f: '2' });
+          map[num] = { id: f.id, s: q0.savedAt || '', m: f.modifiedTime, f: 2 }; saveMap(map); done++; pending--;
+          setSync('busy', `Guardando en tu Drive… ${done} de ${todo.length}`);
+        } catch (e) { if (e && (e.status === 401 || e.status === 403)) throw e; fails++ }
+      };
+      if (todo.length) setSync('busy', `Guardando en tu Drive… 0 de ${todo.length}`);
+      for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(one));
+      /* biblioteca */
+      const lib = libData(), sig = libSig(lib), li = jget(libKey());
+      if (li.sig !== sig) {
+        setSync('busy', 'Guardando hoteles, plantillas y aerolíneas en tu Drive…');
+        const f1 = await pushPhotos(refsOf(lib), ph);
+        if (f1) fails++;
+        else { const f = await bigUpload('biblioteca.atenc', await encBlob(lib), li.id, { atLib: '1' }); LX.set(libKey(), JSON.stringify({ id: f.id, sig, m: f.modifiedTime })) }
+      }
+      if (fails) { setSync('bad', `${fails} sin subir todavía; se reintenta solo en un minuto`); scheduleSync(60000) }
+      else setSync('ok', `Todo guardado y cifrado en tu Drive · ${list.length} cotizaci${list.length === 1 ? 'ón' : 'ones'}`);
+    } catch (e) {
+      if (e && (e.status === 401 || e.status === 403)) { needToken = true; G.token = null; setSync('bad', 'Toca aquí para reconectar tu Drive y seguir guardando') }
+      else { setSync('bad', 'No se pudo guardar en Drive. Se reintenta solo en un minuto.'); scheduleSync(60000) }
+    }
     syncing = false;
+  }
+  /* trae fotos que faltan en este equipo */
+  let phIndex = null;
+  async function pullPhotos(hs) {
+    const miss = [];
+    for (const h of hs) { if (MCACHE.has(h)) continue; let d = null; try { d = await IDB.get('at_m_' + h) } catch (e) {} if (!d) miss.push(h) }
+    if (!miss.length) return 0;
+    if (!phIndex) { phIndex = {}; (await listAll('atPhoto')).forEach(f => { if (f.appProperties && f.appProperties.h) phIndex[f.appProperties.h] = f.id }) }
+    const ph = phMap(); let n = 0;
+    for (const h of miss) { const id = phIndex[h]; if (!id) continue; try { const d = await readBox(id); if (d) { await IDB.set('at_m_' + h, d); MCACHE.set(h, d); ph[h] = id; n++ } } catch (e) {} }
+    savePh(ph); return n;
   }
   /* trae lo nuevo o cambiado desde cualquier otro equipo */
   async function pullNow() {
-    if (syncing || !CK || !me || !me.google || !G.token) return; syncing = true;
+    if (syncing || !CK || !me || !me.google) return;
+    if (!tokenOk()) { needToken = true; return setSync('bad', 'Toca aquí para reconectar tu Drive y seguir guardando') }
+    syncing = true; phIndex = null;
     let changed = 0;
     try {
-      const files = await listByProp('atQuote'), map = syncMap(), byId = {};
+      setSync('busy', 'Revisando tu Drive…');
+      const files = await listAll('atQuote'), map = syncMap(), byId = {};
       Object.entries(map).forEach(([num, v]) => { byId[v.id] = num });
-      const list = savedList();
+      const list = savedList(); let k = 0;
       for (const f of files) {
+        k++;
         const known = byId[f.id] && map[byId[f.id]];
-        if (known && known.m === f.modifiedTime) continue;
+        if (known && (known.del || known.m === f.modifiedTime)) continue;
+        if (files.length > 5) setSync('busy', `Trayendo tus cotizaciones de Drive… ${k} de ${files.length}`);
         let q; try { q = await readBox(f.id) } catch (e) { continue }
         const num = q && q.quote && q.quote.number; if (!num) continue;
+        await pullPhotos(refsOf(q));
         const i = list.findIndex(x => x.quote && x.quote.number === num);
         const local = i >= 0 ? list[i] : null;
         const remoteNewer = !local || String(q.savedAt || '') > String(local.savedAt || '');
         if (remoteNewer) {
-          const c = (await dehydrate(JSON.parse(JSON.stringify(q)))) || q;
+          const c = (await dehydrate(clone(q))) || q;
           if (i >= 0) list[i] = c; else list.push(c);
           changed++;
         }
-        map[num] = { id: f.id, s: remoteNewer ? (q.savedAt || '') : '', m: f.modifiedTime };
+        map[num] = { id: f.id, s: remoteNewer ? (q.savedAt || '') : ((known && known.s) || ''), m: f.modifiedTime, f: (f.appProperties && f.appProperties.f === '2') ? 2 : 1 };
+      }
+      /* lo que el asesor borró en otro equipo también se quita aquí (si aquí no se cambió después) */
+      const live = new Set(files.map(f => f.id));
+      for (const [num, v] of Object.entries(map)) {
+        if (!v || !v.id || v.del || live.has(v.id)) continue;
+        const i = list.findIndex(x => x.quote && x.quote.number === num);
+        if (i >= 0 && String(list[i].savedAt || '') === String(v.s || '')) { list.splice(i, 1); changed++ }
+        delete map[num];
       }
       saveMap(map);
       if (changed) {
@@ -240,26 +338,72 @@
         if (me) { me.count = list.length; saveProfiles() }
         try { refreshLoad() } catch (e) {}
       }
-      setSync('ok', changed ? `${changed} cotización${changed > 1 ? 'es' : ''} actualizada${changed > 1 ? 's' : ''} desde tus otros equipos` : 'Todo al día con tu Drive');
-    } catch (e) { setSync('bad', 'No se pudo revisar tu Drive. Se reintenta en un momento.') }
+      /* biblioteca de otros equipos: se suma a la de este */
+      const libs = await listAll('atLib'), li = jget(libKey());
+      const lf = libs.sort((a, b) => String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0];
+      if (lf && lf.modifiedTime !== li.m) {
+        let r = null; try { r = await readBox(lf.id) } catch (e) {}
+        if (r) {
+          await pullPhotos(refsOf(r));
+          const kH = e => e.id || [lkind(e), lname(e), e.dest || ''].join('|'), kT = t => t.id || t.name;
+          const H = (ST.get(LS_HLIB, []) || []).slice(), hs = new Set(H.map(kH)); (r.hoteles || []).forEach(e => { if (e && !hs.has(kH(e))) { H.push(e); hs.add(kH(e)) } });
+          const T = (ST.get(LS_TPL, []) || []).slice(), ts = new Set(T.map(kT)); (r.plantillas || []).forEach(e => { if (e && !ts.has(kT(e))) { T.push(e); ts.add(kT(e)) } });
+          const A = lsGet(AIRL, {}) || {}; Object.entries(r.aerolineas || {}).forEach(([a, v]) => { if (v && !A[a]) A[a] = v });
+          syncing = false; await ST.setAsync(LS_HLIB, H); await ST.setAsync(LS_TPL, T); lsSet(AIRL, A); syncing = true;
+          if (Array.isArray(r.ocultas) && r.ocultas.length) lsSet('at_tpl_hidden', [...new Set([...hiddenTpl(), ...r.ocultas])]);
+          LX.set(libKey(), JSON.stringify({ ...li, id: lf.id, m: lf.modifiedTime, sig: '' }));   // se vuelve a subir la unión
+          try { renderLibs() } catch (e) {}
+        }
+      }
+      setSync('ok', changed ? `${changed} cotizaci${changed > 1 ? 'ones' : 'ón'} traída${changed > 1 ? 's' : ''} de tu Drive` : 'Todo al día con tu Drive');
+    } catch (e) {
+      if (e && (e.status === 401 || e.status === 403)) { needToken = true; G.token = null; setSync('bad', 'Toca aquí para reconectar tu Drive y seguir guardando') }
+      else setSync('bad', 'No se pudo revisar tu Drive. Se reintenta en un momento.');
+    }
     syncing = false;
     scheduleSync();
   }
   function startAutoSync() {
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch (e) {}
+    try { navigator.storage && navigator.storage.estimate && navigator.storage.estimate().then(es => { if (es && es.quota && es.quota < 200 * 1048576) setSync('bad', 'Parece una ventana privada: lo de este equipo se borra al cerrarla. Tu Drive sí lo guarda.') }) } catch (e) {}
     pullNow();
     if (autoOn) return; autoOn = true;
     pullT = setInterval(() => { if (document.visibilityState === 'visible') pullNow() }, 60000);
     addEventListener('focus', () => pullNow());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullNow() });
+    addEventListener('beforeunload', e => { if (pending > 0 || syncing) { e.preventDefault(); e.returnValue = 'Todavía se están guardando cotizaciones en tu Drive.' } });
+  }
+  /* reconectar Drive con un toque (Google pide el permiso dentro de un clic) */
+  async function reconnect() {
+    try { setSync('busy', 'Reconectando tu Drive…'); await getToken(''); needToken = false; await pullNow() }
+    catch (e) { setSync('bad', 'No se pudo reconectar. Permite ventanas emergentes y vuelve a tocar aquí.') }
+  }
+  /* aviso visible del estado de Drive, abajo a la izquierda */
+  function chip() {
+    let c = $('atpCloud'); if (c) return c;
+    c = document.createElement('button'); c.type = 'button'; c.id = 'atpCloud';
+    c.style.cssText = 'position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;display:flex;align-items:center;gap:8px;max-width:min(92vw,420px);padding:9px 14px;border:0;border-radius:999px;background:rgba(13,48,99,.92);color:#fff;font:600 12.5px/1.3 inherit;box-shadow:0 10px 30px -10px rgba(0,0,0,.45);cursor:pointer;text-align:left';
+    c.onclick = () => { if (needToken || c.dataset.st === 'bad') reconnect(); else pullNow() };
+    document.body.appendChild(c); return c;
   }
   let syncText = '';
-  function setSync(st, t) { syncText = t; const d = $('atpDot'); if (d) d.className = 'atp-dot' + (st === 'ok' ? '' : ' ' + st); const b = $('btnEngine'); if (b) b.title = 'Motor de IA · ' + t; const e = $('atpState'); if (e) e.textContent = (st === 'bad' ? '⚠️ ' : '🔒 ') + t }
+  function setSync(st, t) {
+    syncText = t; const d = $('atpDot'); if (d) d.className = 'atp-dot' + (st === 'ok' ? '' : ' ' + st);
+    const b = $('btnEngine'); if (b) b.title = 'Motor de IA · ' + t;
+    const e = $('atpState'); if (e) e.textContent = (st === 'bad' ? '⚠️ ' : '🔒 ') + t;
+    if (me && CK) { const c = chip(); c.dataset.st = st; c.textContent = (st === 'bad' ? '⚠️ ' : st === 'busy' ? '☁️ ' : '✅ ') + t; c.style.background = st === 'bad' ? 'rgba(170,40,40,.95)' : 'rgba(13,48,99,.92)' }
+  }
 
   /* ---------- conexión con el cotizador ---------- */
   ST.setAsync = async (k, v) => {
+    if (me && me.google && k === LS.saved && Array.isArray(CACHE[k]) && Array.isArray(v) && !syncing) {
+      const now = new Set(v.map(q => q && q.quote && q.quote.number)), map = syncMap(); let del = 0;
+      CACHE[k].forEach(q => { const n = q && q.quote && q.quote.number; if (n && !now.has(n) && map[n] && map[n].id && !map[n].del) { map[n].del = 1; del++ } });
+      if (del) saveMap(map);
+    }
     CACHE[k] = v;
     try { await IDB.set(k, v) } catch (e) { return false }   // nunca se guarda sin cifrar
-    if (me && me.google && k === LS.saved) scheduleSync();
+    if (me && me.google && (k === LS.saved || k === LS_HLIB || k === LS_TPL) && !syncing) scheduleSync();
     return true;
   };
   const _saveFile = saveFile;

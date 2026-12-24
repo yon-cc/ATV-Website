@@ -883,7 +883,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{box-shadow:0 0 0
 </style>
 
 <header class="top">
-  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.7</small></span></div>
+  <div class="brand"><img class="iso" id="topIso" alt=""><img class="word" id="topWord" alt="Asesorías Turísticas"><span class="sep"></span><span>Cotizador <small style="opacity:.7">v4.8</small></span></div>
   <button class="pill user" id="btnUser" title="Cerrar sesión o cambiar de asesor"><span class="uav" id="uav"></span><span class="lbltxt" id="uname"></span></button>
   <button class="pill" id="btnEngine" title="Motor de IA y estado de Drive" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="lbltxt">Motor IA</span><i class="atp-dot" id="atpDot" aria-hidden="true"></i></button>
   <button class="pill" id="btnOpen"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbltxt">Cotizaciones</span></button>
@@ -1380,7 +1380,7 @@ const isBig=v=>typeof v==="string"&&v.length>6000&&v.startsWith("data:image");
 async function dehydrate(o){if(!useIDB)return o;const writes=[];
   const walk=x=>{if(Array.isArray(x)){for(let i=0;i<x.length;i++){if(isBig(x[i]))x[i]=ref(x[i]);else if(x[i]&&typeof x[i]==="object")walk(x[i])}}
     else if(x&&typeof x==="object"){for(const k of Object.keys(x)){const v=x[k];if(isBig(v))x[k]=ref(v);else if(v&&typeof v==="object")walk(v)}}};
-  const ref=v=>{const ck=v.length+":"+v.slice(40,140)+v.slice(-100);let h=MKEYS.get(ck);if(!h){h=mHash(v);MKEYS.set(ck,h);MCACHE.set(h,v);writes.push(IDB.set("at_m_"+h,v))}return MREF+h};
+  const ref=v=>{const h=mHash(v);if(!MKEYS.has(h)){MKEYS.set(h,1);if(!MCACHE.has(h))MCACHE.set(h,v);writes.push(IDB.set("at_m_"+h,v))}return MREF+h};
   walk(o);try{await Promise.all(writes)}catch(e){return null}return o}
 async function hydrate(o){const need=new Set();
   const scan=x=>{if(Array.isArray(x))x.forEach(v=>typeof v==="string"?v.startsWith(MREF)&&need.add(v.slice(3)):v&&typeof v==="object"&&scan(v));
@@ -2786,6 +2786,6 @@ letter-spacing:.3em;font-size:18px;text-align:center}#atpPin::placeholder,#atpPi
   </section>
  </div>
 </div>
-<script src="config.js?v=20261221"></script>
-<script src="portal.js?v=20261221"></script>
+<script src="config.js?v=20261223"></script>
+<script src="portal.js?v=20261223"></script>
 </body></html>
